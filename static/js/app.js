@@ -44,7 +44,15 @@ let digitalTwinZoom = 1;
 
 let currentIdentityPayload = null;
 let identityUnknownStreak = 0;
-const IDENTITY_UNKNOWN_CONFIRM_COUNT = 3;
+const IDENTITY_UNKNOWN_CONFIRM_COUNT = 2;
+
+let pendingIdentityName = "";
+let pendingIdentityCount = 0;
+let lastStableIdentityName = "";
+let lastStableIdentityTime = 0;
+
+const IDENTITY_SWITCH_CONFIRM_COUNT = 2;
+const IDENTITY_STABLE_HOLD_MS = 1800;
 
 let lastKnownIdentity = {
     name: "",
@@ -2741,6 +2749,74 @@ function stopIdentityLoop() {
     identityLoopRunning = false;
 }
 
+function handleStableIdentityUpdate(data) {
+    if (!data || typeof data !== "object") {
+        return;
+    }
+
+    const incomingName = String(
+        data.name ||
+        data.user ||
+        data.username ||
+        data.identity ||
+        "Unknown"
+    ).trim();
+
+    const isKnown = data.known === true || data.granted === true;
+
+    if (!incomingName || incomingName.toLowerCase() === "unknown" || !isKnown) {
+        return;
+    }
+
+    const now = Date.now();
+
+    const currentName = String(
+        currentIdentityPayload?.name ||
+        lastKnownIdentity?.name ||
+        lastStableIdentityName ||
+        ""
+    ).trim();
+
+    const normalizedIncoming = incomingName.toLowerCase();
+    const normalizedCurrent = currentName.toLowerCase();
+
+    if (!currentName || normalizedCurrent === "unknown" || normalizedIncoming === normalizedCurrent) {
+        updateIdentityFromPayload(data);
+
+        lastStableIdentityName = incomingName;
+        lastStableIdentityTime = now;
+        pendingIdentityName = "";
+        pendingIdentityCount = 0;
+
+        return;
+    }
+
+    if (normalizedIncoming === pendingIdentityName.toLowerCase()) {
+        pendingIdentityCount += 1;
+    } else {
+        pendingIdentityName = incomingName;
+        pendingIdentityCount = 1;
+    }
+
+    console.log(
+        "SARAS identity switch pending:",
+        incomingName,
+        pendingIdentityCount,
+        "/",
+        IDENTITY_SWITCH_CONFIRM_COUNT
+    );
+
+    const stableHoldActive = now - lastStableIdentityTime < IDENTITY_STABLE_HOLD_MS;
+
+    if (pendingIdentityCount >= IDENTITY_SWITCH_CONFIRM_COUNT || !stableHoldActive) {
+        updateIdentityFromPayload(data);
+        lastStableIdentityName = incomingName;
+        lastStableIdentityTime = now;
+        pendingIdentityName = "";
+        pendingIdentityCount = 0;
+  
+  }
+}
 async function runIdentityCheck() {
     const cameraVideo = document.getElementById("cameraVideo");
 
@@ -2811,7 +2887,7 @@ async function runIdentityCheck() {
         return;
     }
 
-    updateIdentityFromPayload(data);
+    handleStableIdentityUpdate(data);
 }
 
 /* =========================================================
