@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+env/
+ENV/
+.venv/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+
+# Flask / environment secrets
+.env
+.env.*
+instance/
+*.log
+
+# macOS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Temporary media
+temp/
+static/temp/
+*.wav
+*.webm
+*.mp3
+*.mp4
+
+# Snapshots and captured images
+static/snapshots/
+snapshots/
+*.jpg
+*.jpeg
+*.png
+*.heic
+
+# Face / identity sensitive data
+data/known_faces.dat
+data/known_faces*.dat
+data/identity_users_meta.json
+data/*identity*
+data/*face*
+
+# Local database / cache
+*.sqlite
+*.sqlite3
+*.db
+
+# Reports / generated files
+*.pdf
+*.docx
+*.pptx

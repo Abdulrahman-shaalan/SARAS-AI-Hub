@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>SARAS AI HUB</title>
+
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="stylesheet" href="/static/css/style.css?v=dashboard_twin_1" />
+</head>
+
+<body>
+    <div class="app-shell">
+        <header class="topbar card">
+            <div class="brand">
+                <div class="brand-logo">AI</div>
+
+                <div>
+                    <div class="brand-title">SARAS <span>AI HUB</span></div>
+                    <div class="brand-subtitle">VISION • MEMORY • INTELLIGENCE</div>
+                </div>
+            </div>
+
+            <div class="topbar-right">
+                <div class="pill online-pill">
+                    <span class="status-dot"></span>
+                    <span>System Online</span>
+                </div>
+
+                <div class="pill">
+                    <small>Logged In</small>
+                    <strong id="identityTopName">Unknown</strong>
+                </div>
+
+                <div class="pill">
+                    <small>Access</small>
+                    <strong id="identityTopAccess">limited</strong>
+                </div>
+
+                <div class="pill">
+                    <small>Privacy</small>
+                    <strong id="identityTopPrivacy">On</strong>
+                </div>
+
+                <button class="logout-btn" onclick="logoutIdentity()" type="button">
+                    ⏻ Logout
+                </button>
+
+                <div class="pill">
+                    <small>Brain State</small>
+                    <strong id="brainStateTop">Idle</strong>
+                </div>
+
+                <div class="pill">
+                    <small>FPS</small>
+                    <strong id="fpsTop">24</strong>
+                </div>
+
+                <div class="pill">
+                    <small>Resolution</small>
+                    <strong>960×540</strong>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-layout">
+            <section class="left-column">
+                <div class="card block vision-block">
+                    <div class="block-head compact-head">
+                        <div class="block-title">
+                            <span class="live-dot"></span>
+                            <span>LIVE VISION</span>
+                        </div>
+
+                        <div class="mini-meta">
+                            <div class="mini-pill">
+                                <small>FPS</small>
+                                <strong id="fpsBox">24</strong>
+                            </div>
+
+                            <div class="mini-pill">
+                                <small>Resolution</small>
+                                <strong>960×540</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="camera-wrap" id="cameraWrap">
+                        <video id="cameraVideo" autoplay playsinline muted></video>
+                        <canvas id="overlayCanvas"></canvas>
+                        <canvas id="captureCanvas"></canvas>
+
+                        <div class="camera-placeholder" id="cameraPlaceholder">
+                            <div>
+                                <div class="placeholder-icon">◉</div>
+                                <strong>Camera Preview</strong>
+                                <span>Press Start Camera to activate live vision</span>
+                            </div>
+                        </div>
+
+                        <div class="live-badge">LIVE</div>
+
+                        <div class="camera-tools">
+                            <button class="tool-btn" onclick="engageVoice()" title="Voice" type="button">🎙</button>
+                            <button class="tool-btn" onclick="takeSnapshot()" title="Snapshot" type="button">📷</button>
+                            <button class="tool-btn mirror-btn" onclick="toggleCameraMirror()" title="Mirror" type="button" id="mirrorBtn">🪞</button>
+                            <button class="tool-btn" onclick="togglePhoneMute()" title="Mute" type="button">🔇</button>
+                        </div>
+
+                        <button class="expand-btn" onclick="toggleFullscreenCamera()" title="Fullscreen" type="button">↗</button>
+                    </div>
+
+                    <div class="compact-stats-grid">
+                        <div class="compact-stat">
+                            <span>Latency</span>
+                            <strong id="latencyValue">28 ms</strong>
+                        </div>
+
+                        <div class="compact-stat">
+                            <span>FPS</span>
+                            <strong id="fpsStat">24</strong>
+                        </div>
+
+                        <div class="compact-stat">
+                            <span>Objects</span>
+                            <strong id="objectsCountValue">0</strong>
+                        </div>
+
+                        <div class="compact-stat">
+                            <span>Audio</span>
+                            <strong id="audioStatusValue">Active</strong>
+                        </div>
+
+                        <div class="compact-stat">
+                            <span>Session</span>
+                            <strong id="sessionDuration">00:00:00</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card block twin-block">
+                    <div class="summary-head">
+                        <div class="section-title">🌐 2D DIGITAL TWIN / MAP</div>
+
+                        <div class="twin-actions">
+                            <button class="small-chip active" type="button">2D</button>
+                            <button class="small-chip" type="button">Open Brain</button>
+                        </div>
+                    </div>
+
+                    <div class="twin-layout">
+                        <div class="twin-legend">
+                            <div class="legend-title">OBJECTS</div>
+                            <div class="legend-item"><span class="legend-dot person-dot"></span> Person</div>
+                            <div class="legend-item"><span class="legend-dot chair-dot"></span> Chair</div>
+                            <div class="legend-item"><span class="legend-dot desk-dot"></span> Desk</div>
+                            <div class="legend-item"><span class="legend-dot door-dot"></span> Door</div>
+                        </div>
+
+                        <div class="twin-map-shell">
+                            <canvas id="digitalTwinCanvas" width="760" height="360"></canvas>
+
+                            <div class="twin-map-tools">
+                                <button type="button" onclick="zoomDigitalTwin(1)">+</button>
+                                <button type="button" onclick="zoomDigitalTwin(-1)">−</button>
+                                <button type="button" onclick="centerDigitalTwin()">⌖</button>
+                            </div>
+                        </div>
+
+                        <div class="twin-info-card" id="digitalTwinInfoCard">
+                            <div class="twin-info-title">
+                                <span class="legend-dot person-dot"></span>
+                                <strong id="dtSelectedTitle">Selected: None</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Name</span>
+                                <strong id="dtName">-</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Type</span>
+                                <strong id="dtType">-</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Access</span>
+                                <strong id="dtAccess">-</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Known</span>
+                                <strong id="dtKnown">-</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Confidence</span>
+                                <strong id="dtConfidence">-</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Last Seen</span>
+                                <strong id="dtLastSeen">-</strong>
+                            </div>
+
+                            <button class="profile-btn" type="button">View Profile</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card compact-summary-bar">
+                    <div>
+                        <strong>✦ AI SUMMARY</strong>
+                    </div>
+
+                    <div id="aiSummaryText">
+                        No previous analysis available.
+                    </div>
+
+                    <div class="summary-chips">
+                        <span id="summaryBadge">Ready</span>
+                        <span>Updated: <b id="summaryClock">--:--:--</b></span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="right-column">
+                <div class="card block actions-block">
+                    <div class="section-title">📷 Camera & Actions</div>
+
+                    <div class="actions-grid">
+                        <button class="action-btn start-btn" onclick="startBrowserCamera()" type="button">
+                            ▶ Start Camera
+                        </button>
+
+                        <button class="action-btn stop-btn" onclick="stopBrowserCamera()" type="button">
+                            ■ Stop Camera
+                        </button>
+
+                        <button class="action-btn demo-btn wide-action" onclick="startDemoMode()" type="button">
+                            🚀 Demo Mode
+                        </button>
+
+                        <button class="action-btn analyze-btn" onclick="analyzeCurrentView()" type="button">
+                            🧠 Analyze
+                        </button>
+
+                        <button class="action-btn scene-btn" onclick="describeScene()" type="button">
+                            💬 Describe Scene
+                        </button>
+
+                        <button class="action-btn read-btn" onclick="readText()" type="button">
+                            🅣 Read Text
+                        </button>
+
+                        <button class="action-btn snap-btn" onclick="takeSnapshot()" type="button">
+                            📸 Snapshot
+                        </button>
+
+                        <button class="action-btn delete-btn" onclick="deleteLatestImage()" type="button">
+                            🗑 Delete All
+                        </button>
+
+                        <button class="action-btn toggle-btn wide-action" onclick="toggleLiveBoxes()" type="button">
+                            <span>Live Boxes</span>
+                            <span class="toggle-pill toggle-off" id="liveToggleVisual"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card block tabbed-panel">
+                    <div class="panel-tabs">
+                        <button class="panel-tab active" onclick="switchPanelTab('chat')" type="button">💬 Chat</button>
+                        <button class="panel-tab" onclick="switchPanelTab('brain')" type="button">🧠 Brain</button>
+                        <button class="panel-tab" onclick="switchPanelTab('memory')" type="button">🧩 Memory</button>
+                        <button class="panel-tab" onclick="switchPanelTab('identity')" type="button">🪪 Identity</button>
+                    </div>
+
+                    <div class="panel-view active" id="tab-chat">
+                        <div class="summary-head">
+                            <div class="section-title">✦ AI Chat</div>
+
+                            <button class="clear-btn" onclick="clearChatWindow()" type="button">
+                                Clear Chat
+                            </button>
+                        </div>
+
+                        <div class="chat-panel" id="chatMessages">
+                            <div class="chat-empty" id="chatEmpty">
+                                No messages yet. Start talking or type a message.
+                            </div>
+                        </div>
+
+                        <div class="chat-input-wrap">
+                            <div class="chat-icon">✧</div>
+
+                            <input
+                                id="textInput"
+                                class="chat-input"
+                                type="text"
+                                placeholder="Ask SARAS AI anything..."
+                                onkeypress="handleTextEnter(event)"
+                            />
+
+                            <button class="chat-send-btn" onclick="sendTextMessage()" type="button">➤</button>
+                        </div>
+                    </div>
+
+                    <div class="panel-view" id="tab-brain">
+                        <div class="section-title">🧠 Brain State</div>
+
+                        <div class="brain-grid">
+                            <div class="brain-item">
+                                <small>Current State</small>
+                                <strong id="brainStateValue">Idle</strong>
+                            </div>
+
+                            <div class="brain-item">
+                                <small>Last Command</small>
+                                <strong id="lastCommandValue">None</strong>
+                            </div>
+
+                            <div class="brain-item">
+                                <small>Last Update</small>
+                                <strong id="brainUpdateValue">--:--:--</strong>
+                            </div>
+
+                            <div class="brain-item">
+                                <small>Model Health</small>
+                                <strong>98%</strong>
+                            </div>
+
+                            <div class="brain-item">
+                                <small>CPU Usage</small>
+                                <strong>18%</strong>
+                            </div>
+
+                            <div class="brain-item">
+                                <small>Memory Load</small>
+                                <strong>32%</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel-view" id="tab-memory">
+                        <div class="section-title">🧩 Scene Memory</div>
+
+                        <div class="memory-list">
+                            <div class="memory-row">
+                                <span>Last Scene</span>
+                                <span id="memSceneSummary">No scene stored yet.</span>
+                            </div>
+
+                            <div class="memory-row">
+                                <span>Main Object</span>
+                                <span id="memMainObject">None</span>
+                            </div>
+
+                            <div class="memory-row">
+                                <span>Objects</span>
+                                <span id="memDetectedObjects">None</span>
+                            </div>
+
+                            <div class="memory-row">
+                                <span>Last Time</span>
+                                <span id="memAnalysisTime">--:--:--</span>
+                            </div>
+                        </div>
+
+                        <div class="snapshot-mini-row" id="recentGalleryRow">
+                            <div class="shot-thumb active"><img alt=""></div>
+                            <div class="shot-thumb"><img alt=""></div>
+                            <div class="shot-thumb"><img alt=""></div>
+                            <div class="shot-thumb"><img alt=""></div>
+                        </div>
+                    </div>
+
+                    <div class="panel-view" id="tab-identity">
+                        <div class="section-title">🪪 Current Identity</div>
+
+                        <div class="identity-block identity-unknown" id="identityBlock">
+                            <div class="identity-card-row">
+                                <div class="identity-avatar" id="identityAvatar">?</div>
+
+                                <div>
+                                    <strong id="currentUserName">Unknown Person</strong>
+                                    <span id="currentUserStatus">Privacy mode active</span>
+                                </div>
+                            </div>
+
+                            <div class="memory-list">
+                                <div class="memory-row">
+                                    <span>Access Level</span>
+                                    <span id="currentAccessLevel">limited</span>
+                                </div>
+
+                                <div class="memory-row">
+                                    <span>Privacy Mode</span>
+                                    <span id="currentPrivacyMode">On</span>
+                                </div>
+
+                                <div class="memory-row">
+                                    <span>Full Control</span>
+                                    <span id="currentFullControl">No</span>
+                                </div>
+
+                                <div class="memory-row">
+                                    <span>Last Check</span>
+                                    <span id="currentIdentityTime">--:--:--</span>
+                                </div>
+                            </div>
+
+                            <div class="identity-message" id="identityMessage">
+                                Unknown person detected. Privacy mode active.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js?v=dashboard_twin_1"></script>
+</body>
+</html>

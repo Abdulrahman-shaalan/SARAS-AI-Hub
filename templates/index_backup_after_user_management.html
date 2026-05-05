@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>SARAS AI HUB</title>
+
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="stylesheet" href="/static/css/style.css?v=css_settings_only_3" />
+</head>
+
+<body>
+    <div class="app-shell">
+        <header class="topbar card">
+            <div class="brand">
+                <div class="brand-logo">AI</div>
+
+                <div>
+                    <div class="brand-title">SARAS <span>AI HUB</span></div>
+                    <div class="brand-subtitle">VISION • MEMORY • INTELLIGENCE</div>
+                </div>
+            </div>
+
+            <div class="topbar-right">
+                <div class="pill online-pill">
+                    <span class="status-dot"></span>
+                    <span>System Online</span>
+                </div>
+
+                <div class="pill">
+                    <small>Logged In</small>
+                    <strong id="identityTopName">Unknown</strong>
+                </div>
+
+                <div class="pill">
+                    <small>Access</small>
+                    <strong id="identityTopAccess">limited</strong>
+                </div>
+
+                <div class="pill">
+                    <small>Privacy</small>
+                    <strong id="identityTopPrivacy">On</strong>
+                </div>
+
+                <div class="pill">
+                    <small>Brain State</small>
+                    <strong id="brainStateTop">Idle</strong>
+                </div>
+
+                <div class="pill">
+                    <small>FPS</small>
+                    <strong id="fpsTop">24</strong>
+                </div>
+
+                <div class="pill">
+                    <small>Resolution</small>
+                    <strong>960×540</strong>
+                </div>
+
+            
+    <details class="topbar-settings-wrap settings-details">
+    <summary class="topbar-action settings-menu-btn">
+        <span class="topbar-action-icon">⚙</span>
+        <span class="topbar-action-text">Settings</span>
+    </summary>
+
+    <div class="settings-dropdown" id="settingsDropdown">
+        <button class="settings-dropdown-row" onclick="toggleThemeMode()" type="button">
+            <span id="themeToggleIcon">🌙</span>
+            <strong id="themeToggleText">Dark Mode</strong>
+        </button>
+
+        <button class="settings-dropdown-row" onclick="openIdentityModal()" type="button">
+            <span>🪪</span>
+            <strong>Identity Center</strong>
+        </button>
+
+        <button
+            class="settings-dropdown-row user-management-btn"
+            id="userManagementBtn"
+            onclick="openUserManagementPage()"
+            type="button"
+        >
+            <span>👥</span>
+            <strong>User Management</strong>
+        </button>
+
+        <button class="settings-dropdown-row danger-row" onclick="logoutIdentity()" type="button">
+            <span>⏻</span>
+            <strong>Logout</strong>
+        </button>
+    </div>
+</details>
+        </header>
+
+        <main class="main-layout">
+            <section class="left-column">
+                <div class="card block vision-block">
+                    <div class="block-head compact-head">
+                        <div class="block-title">
+                            <span class="live-dot"></span>
+                            <span>LIVE VISION</span>
+                        </div>
+
+                        <div class="mini-meta">
+                            <div class="mini-pill">
+                                <small>FPS</small>
+                                <strong id="fpsBox">24</strong>
+                            </div>
+
+                            <div class="mini-pill">
+                                <small>Resolution</small>
+                                <strong>960×540</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="camera-wrap" id="cameraWrap">
+                        <video id="cameraVideo" autoplay playsinline muted></video>
+                        <canvas id="overlayCanvas"></canvas>
+                        <canvas id="captureCanvas"></canvas>
+
+                        <div class="camera-placeholder" id="cameraPlaceholder">
+                            <div>
+                                <div class="placeholder-icon">◉</div>
+                                <strong>Camera Preview</strong>
+                                <span>Press Start Camera to activate live vision</span>
+                            </div>
+                        </div>
+
+                        <div class="live-badge">LIVE</div>
+
+                        <div class="camera-tools">
+                            <button class="tool-btn" onclick="engageVoice()" title="Voice" type="button">🎙</button>
+                            <button class="tool-btn" onclick="takeSnapshot()" title="Snapshot" type="button">📷</button>
+                            <button class="tool-btn mirror-btn" onclick="toggleCameraMirror()" title="Mirror" type="button" id="mirrorBtn">🪞</button>
+                            <button class="tool-btn" onclick="togglePhoneMute()" title="Mute" type="button">🔇</button>
+                        </div>
+
+                        <button class="expand-btn" onclick="toggleFullscreenCamera()" title="Fullscreen" type="button">↗</button>
+                    </div>
+
+                    <div class="compact-stats-grid">
+                        <div class="compact-stat">
+                            <span>Latency</span>
+                            <strong id="latencyValue">28 ms</strong>
+                        </div>
+
+                        <div class="compact-stat">
+                            <span>FPS</span>
+                            <strong id="fpsStat">24</strong>
+                        </div>
+
+                        <div class="compact-stat">
+                            <span>Objects</span>
+                            <strong id="objectsCountValue">0</strong>
+                        </div>
+
+                        <div class="compact-stat">
+                            <span>Audio</span>
+                            <strong id="audioStatusValue">Active</strong>
+                        </div>
+
+                        <div class="compact-stat">
+                            <span>Session</span>
+                            <strong id="sessionDuration">00:00:00</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card block twin-block">
+                    <div class="summary-head">
+                        <div class="section-title">🌐 2D DIGITAL TWIN / MAP</div>
+
+                        <div class="twin-actions">
+                            <button class="small-chip active" type="button">2D</button>
+                           <button class="small-chip" onclick="openDigitalTwinFullView()" type="button">
+    Expand
+</button>
+                        </div>
+                    </div>
+
+                    <div class="twin-layout">
+                        <div class="twin-legend">
+                            <div class="legend-title">OBJECTS</div>
+                            <div class="legend-item"><span class="legend-dot person-dot"></span> Person</div>
+                            <div class="legend-item"><span class="legend-dot chair-dot"></span> Chair</div>
+                            <div class="legend-item"><span class="legend-dot desk-dot"></span> Desk</div>
+                            <div class="legend-item"><span class="legend-dot door-dot"></span> Door</div>
+                        </div>
+
+                        <div class="twin-map-shell">
+                            <canvas id="digitalTwinCanvas" width="760" height="360"></canvas>
+
+                            <div class="twin-map-tools">
+                                <button type="button" onclick="zoomDigitalTwin(1)">+</button>
+                                <button type="button" onclick="zoomDigitalTwin(-1)">−</button>
+                                <button type="button" onclick="centerDigitalTwin()">⌖</button>
+                            </div>
+                        </div>
+
+                        <div class="twin-info-card" id="digitalTwinInfoCard">
+                            <div class="twin-info-title">
+                                <span class="legend-dot person-dot"></span>
+                                <strong id="dtSelectedTitle">Selected: None</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Name</span>
+                                <strong id="dtName">-</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Type</span>
+                                <strong id="dtType">-</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Access</span>
+                                <strong id="dtAccess">-</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Known</span>
+                                <strong id="dtKnown">-</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Confidence</span>
+                                <strong id="dtConfidence">-</strong>
+                            </div>
+
+                            <div class="twin-info-row">
+                                <span>Last Seen</span>
+                                <strong id="dtLastSeen">-</strong>
+                            </div>
+
+                            <button class="profile-btn" type="button">View Profile</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card compact-summary-bar">
+                    <div>
+                        <strong>✦ AI SUMMARY</strong>
+                    </div>
+
+                    <div id="aiSummaryText">
+                        No previous analysis available.
+                    </div>
+
+                    <div class="summary-chips">
+                        <span id="summaryBadge">Ready</span>
+                        <span>Updated: <b id="summaryClock">--:--:--</b></span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="right-column">
+                <div class="card block actions-block compact-actions-block">
+    <div class="actions-header-row">
+        <div class="section-title">⚡ Quick Actions</div>
+
+        <button class="mini-more-btn" onclick="openAppModal('toolsModal')" type="button">
+            ⋯ More Tools
+        </button>
+    </div>
+
+    <div class="compact-actions-grid">
+        <button class="compact-action-btn start-action" onclick="startBrowserCamera()" type="button">
+            <span class="compact-action-icon">▶</span>
+            <strong>Start Camera</strong>
+        </button>
+
+        <button class="compact-action-btn stop-action" onclick="stopBrowserCamera()" type="button">
+            <span class="compact-action-icon">■</span>
+            <strong>Stop Camera</strong>
+        </button>
+
+        <button class="compact-action-btn analyze-action" onclick="analyzeCurrentView()" type="button">
+            <span class="compact-action-icon">🧠</span>
+            <strong>Analyze</strong>
+        </button>
+
+        <button class="compact-action-btn scene-action" onclick="describeScene()" type="button">
+            <span class="compact-action-icon">💬</span>
+            <strong>Describe</strong>
+        </button>
+
+        <button class="compact-action-btn read-action" onclick="readText()" type="button">
+            <span class="compact-action-icon">🅣</span>
+            <strong>Read Text</strong>
+        </button>
+
+        <button class="compact-action-btn snap-action" onclick="takeSnapshot()" type="button">
+            <span class="compact-action-icon">📸</span>
+            <strong>Snapshot</strong>
+        </button>
+    </div>
+
+    <div class="secondary-actions-row">
+        <button class="secondary-action-btn" onclick="openIdentityModal()" type="button">
+            🪪 Identity Details
+        </button>
+
+        <button class="secondary-action-btn demo-secondary-btn" onclick="startDemoMode()" type="button">
+            🚀 Demo Mode
+        </button>
+    </div>
+
+    <button class="live-boxes-slim" onclick="toggleLiveBoxes()" type="button">
+        <span>
+            <strong>Live Boxes</strong>
+            <small>Show detection boxes on camera feed</small>
+        </span>
+
+        <span class="toggle-pill toggle-off" id="liveToggleVisual"></span>
+    </button>
+</div>
+
+              <div class="card block tabbed-panel">
+    <div class="panel-tabs">
+        <button class="panel-tab active" onclick="switchPanelTab('chat')" type="button">
+            💬 Chat
+        </button>
+    </div>
+
+    <div class="panel-view active" id="tab-chat">
+        <div class="summary-head">
+            <div class="section-title">✦ AI Chat</div>
+
+            <button class="clear-btn" onclick="clearChatWindow()" type="button">
+                Clear Chat
+            </button>
+        </div>
+
+        <div class="chat-panel" id="chatMessages">
+            <div class="chat-empty" id="chatEmpty">
+                No messages yet. Start talking or type a message.
+            </div>
+        </div>
+
+        <div class="chat-input-wrap">
+            <div class="chat-icon">✧</div>
+
+            <input
+                id="textInput"
+                class="chat-input"
+                type="text"
+                placeholder="Ask SARAS AI anything..."
+                onkeypress="handleTextEnter(event)"
+            />
+
+            <button class="chat-send-btn" onclick="sendTextMessage()" type="button">➤</button>
+        </div>
+    </div>
+
+    <div class="panel-view hidden-panel-view" id="tab-brain">
+        <div class="section-title">🧠 Brain State</div>
+
+        <div class="brain-grid">
+            <div class="brain-item">
+                <small>Current State</small>
+                <strong id="brainStateValue">Idle</strong>
+            </div>
+
+            <div class="brain-item">
+                <small>Last Command</small>
+                <strong id="lastCommandValue">None</strong>
+            </div>
+
+            <div class="brain-item">
+                <small>Last Update</small>
+                <strong id="brainUpdateValue">--:--:--</strong>
+            </div>
+
+            <div class="brain-item">
+                <small>Model Health</small>
+                <strong>98%</strong>
+            </div>
+
+            <div class="brain-item">
+                <small>CPU Usage</small>
+                <strong>18%</strong>
+            </div>
+
+            <div class="brain-item">
+                <small>Memory Load</small>
+                <strong>32%</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-view hidden-panel-view" id="tab-memory">
+        <div class="section-title">🧩 Scene Memory</div>
+
+        <div class="memory-list">
+            <div class="memory-row">
+                <span>Last Scene</span>
+                <span id="memSceneSummary">No scene stored yet.</span>
+            </div>
+
+            <div class="memory-row">
+                <span>Main Object</span>
+                <span id="memMainObject">None</span>
+            </div>
+
+            <div class="memory-row">
+                <span>Objects</span>
+                <span id="memDetectedObjects">None</span>
+            </div>
+
+            <div class="memory-row">
+                <span>Last Time</span>
+                <span id="memAnalysisTime">--:--:--</span>
+            </div>
+        </div>
+
+        <div class="snapshot-mini-row" id="recentGalleryRow">
+            <div class="shot-thumb active"><img alt=""></div>
+            <div class="shot-thumb"><img alt=""></div>
+            <div class="shot-thumb"><img alt=""></div>
+            <div class="shot-thumb"><img alt=""></div>
+        </div>
+    </div>
+
+    <div class="panel-view hidden-panel-view hidden-identity-panel" id="tab-identity">
+        <div class="section-title">🪪 Current Identity</div>
+
+        <div class="identity-block identity-unknown" id="identityBlock">
+            <div class="identity-card-row">
+                <div class="identity-avatar" id="identityAvatar">?</div>
+
+                <div>
+                    <strong id="currentUserName">Unknown Person</strong>
+                    <span id="currentUserStatus">Privacy mode active</span>
+                </div>
+            </div>
+
+            <div class="memory-list">
+                <div class="memory-row">
+                    <span>Access Level</span>
+                    <span id="currentAccessLevel">limited</span>
+                </div>
+
+                <div class="memory-row">
+                    <span>Privacy Mode</span>
+                    <span id="currentPrivacyMode">On</span>
+                </div>
+
+                <div class="memory-row">
+                    <span>Full Control</span>
+                    <span id="currentFullControl">No</span>
+                </div>
+
+                <div class="memory-row">
+                    <span>Last Check</span>
+                    <span id="currentIdentityTime">--:--:--</span>
+                </div>
+            </div>
+
+            <div class="identity-message" id="identityMessage">
+                Unknown person detected. Privacy mode active.
+            </div>
+        </div>
+    </div>
+</div>
+            </section>
+        </main>
+    </div>
+<div class="modal-overlay" id="identityModalOverlay" onclick="closeIdentityModal(event)">
+    <div class="modal-card identity-modal-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>🪪 Identity Details</h2>
+                <p>Live identity, access level, and permission status.</p>
+            </div>
+
+            <button class="modal-close-btn" onclick="closeIdentityModal()" type="button">×</button>
+        </div>
+
+        <div class="identity-modal-body">
+            <div class="identity-modal-profile">
+                <div class="identity-avatar big-avatar" id="modalIdentityAvatar">?</div>
+
+                <div>
+                    <h3 id="modalCurrentUserName">Unknown Person</h3>
+                    <span id="modalCurrentUserStatus">Privacy mode active</span>
+                </div>
+            </div>
+
+            <div class="identity-modal-grid">
+                <div class="identity-modal-row">
+                    <span>Access Level</span>
+                    <strong id="modalCurrentAccessLevel">limited</strong>
+                </div>
+
+                <div class="identity-modal-row">
+                    <span>Privacy Mode</span>
+                    <strong id="modalCurrentPrivacyMode">On</strong>
+                </div>
+
+                <div class="identity-modal-row">
+                    <span>Full Control</span>
+                    <strong id="modalCurrentFullControl">No</strong>
+                </div>
+
+                <div class="identity-modal-row">
+                    <span>Last Check</span>
+                    <strong id="modalCurrentIdentityTime">--:--:--</strong>
+                </div>
+            </div>
+
+            <div class="identity-modal-message" id="modalIdentityMessage">
+                Unknown person detected. Privacy mode active.
+            </div>
+
+            <div class="modal-actions-row">
+                <button class="modal-secondary-btn" onclick="runIdentityCheck()" type="button">
+                    🔄 Test Again
+                </button>
+
+                <button class="modal-primary-btn" onclick="openUserManagementPage()" type="button">
+                    👥 User Management
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- =========================================================
+     SARAS App Modals
+     ========================================================= -->
+
+<div class="modal-overlay app-modal-overlay" id="brainModal" onclick="closeAppModal('brainModal', event)">
+    <div class="modal-card large-modal-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>🧠 Brain State</h2>
+                <p>Live reasoning, command state, and system intelligence overview.</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('brainModal')" type="button">×</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="modal-grid">
+                <div class="modal-info-box">
+                    <span>Current State</span>
+                    <strong id="modalBrainStateValue">Idle</strong>
+                </div>
+
+                <div class="modal-info-box">
+                    <span>Last Command</span>
+                    <strong id="modalLastCommandValue">None</strong>
+                </div>
+
+                <div class="modal-info-box">
+                    <span>Last Update</span>
+                    <strong id="modalBrainUpdateValue">--:--:--</strong>
+                </div>
+
+                <div class="modal-info-box">
+                    <span>Model Health</span>
+                    <strong>98%</strong>
+                </div>
+
+                <div class="modal-info-box">
+                    <span>CPU Usage</span>
+                    <strong>18%</strong>
+                </div>
+
+                <div class="modal-info-box">
+                    <span>Memory Load</span>
+                    <strong>32%</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay app-modal-overlay" id="memoryModal" onclick="closeAppModal('memoryModal', event)">
+    <div class="modal-card large-modal-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>🧩 Scene Memory</h2>
+                <p>Stored scene summary, detected objects, and recent analysis state.</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('memoryModal')" type="button">×</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="memory-modal-list">
+                <div class="memory-modal-row">
+                    <span>Last Scene</span>
+                    <strong id="modalMemSceneSummary">No scene stored yet.</strong>
+                </div>
+
+                <div class="memory-modal-row">
+                    <span>Main Object</span>
+                    <strong id="modalMemMainObject">None</strong>
+                </div>
+
+                <div class="memory-modal-row">
+                    <span>Objects</span>
+                    <strong id="modalMemDetectedObjects">None</strong>
+                </div>
+
+                <div class="memory-modal-row">
+                    <span>Last Time</span>
+                    <strong id="modalMemAnalysisTime">--:--:--</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay app-modal-overlay" id="snapshotsModal" onclick="closeAppModal('snapshotsModal', event)">
+    <div class="modal-card large-modal-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>🖼 Snapshot Vault</h2>
+                <p>Recent local snapshots captured from SARAS live vision.</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('snapshotsModal')" type="button">×</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="snapshot-modal-grid" id="snapshotModalGrid">
+                <div class="snapshot-modal-thumb"><img alt=""></div>
+                <div class="snapshot-modal-thumb"><img alt=""></div>
+                <div class="snapshot-modal-thumb"><img alt=""></div>
+                <div class="snapshot-modal-thumb"><img alt=""></div>
+                <div class="snapshot-modal-thumb"><img alt=""></div>
+                <div class="snapshot-modal-thumb"><img alt=""></div>
+            </div>
+
+            <div class="modal-actions-row">
+                <button class="modal-secondary-btn" onclick="takeSnapshot()" type="button">
+                    📸 Take Snapshot
+                </button>
+
+                <button class="modal-primary-btn danger-modal-btn" onclick="clearAllSnapshots()" type="button">
+                    🗑 Clear All
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay app-modal-overlay" id="healthModal" onclick="closeAppModal('healthModal', event)">
+    <div class="modal-card large-modal-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>💠 System Health</h2>
+                <p>Readiness and health status for SARAS core modules.</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('healthModal')" type="button">×</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="health-score-card">
+                <span>Overall Readiness</span>
+                <strong id="systemReadinessScore">94%</strong>
+                <p>System is ready for live demonstration.</p>
+            </div>
+
+            <div class="modal-grid">
+                <div class="modal-info-box success-box">
+                    <span>Camera</span>
+                    <strong id="healthCameraStatus">Ready</strong>
+                </div>
+
+                <div class="modal-info-box success-box">
+                    <span>Vision</span>
+                    <strong id="healthVisionStatus">Active</strong>
+                </div>
+
+                <div class="modal-info-box success-box">
+                    <span>Face Identity</span>
+                    <strong id="healthIdentityStatus">Active</strong>
+                </div>
+
+                <div class="modal-info-box success-box">
+                    <span>Audio</span>
+                    <strong id="healthAudioStatus">Active</strong>
+                </div>
+
+                <div class="modal-info-box success-box">
+                    <span>2D Map</span>
+                    <strong>Ready</strong>
+                </div>
+
+                <div class="modal-info-box">
+                    <span>Last Error</span>
+                    <strong id="healthLastError">None</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay app-modal-overlay" id="settingsModal" onclick="closeAppModal('settingsModal', event)">
+    <div class="modal-card large-modal-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>⚙ Settings</h2>
+                <p>Quick interface and behavior controls for SARAS.</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('settingsModal')" type="button">×</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="settings-list">
+                <button class="settings-row" onclick="toggleCameraMirror()" type="button">
+                    <span>🪞 Mirror Camera</span>
+                    <strong>Toggle</strong>
+                </button>
+
+                <button class="settings-row" onclick="toggleLiveBoxes()" type="button">
+                    <span>▣ Live Boxes</span>
+                    <strong>Toggle</strong>
+                </button>
+
+                <button class="settings-row" onclick="togglePhoneMute()" type="button">
+                    <span>🔇 Voice Playback</span>
+                    <strong>Toggle</strong>
+                </button>
+
+                <button class="settings-row" onclick="openAppModal('healthModal')" type="button">
+                    <span>💠 System Health</span>
+                    <strong>Open</strong>
+                </button>
+
+                <button class="settings-row" onclick="openUserManagementPage()" type="button">
+                    <span>👥 User Management</span>
+                    <strong>Admin</strong>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay app-modal-overlay" id="logsModal" onclick="closeAppModal('logsModal', event)">
+    <div class="modal-card large-modal-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>📜 Activity Logs</h2>
+                <p>Recent SARAS actions, identity events, and system messages.</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('logsModal')" type="button">×</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="logs-list" id="sarasLogsList">
+                <div class="log-row">
+                    <span>System</span>
+                    <strong>SARAS dashboard initialized.</strong>
+                </div>
+            </div>
+
+            <div class="modal-actions-row">
+                <button class="modal-secondary-btn" onclick="addSystemLog('Manual log check opened.')" type="button">
+                    ＋ Add Test Log
+                </button>
+
+                <button class="modal-primary-btn danger-modal-btn" onclick="clearSystemLogs()" type="button">
+                    🗑 Clear Logs
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal-overlay app-modal-overlay" id="toolsModal" onclick="closeAppModal('toolsModal', event)">
+    <div class="modal-card tools-modal-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>🧰 More Tools</h2>
+                <p>Open advanced SARAS panels without cluttering the main dashboard.</p>
+            </div>
+
+            <button class="modal-close-btn" onclick="closeAppModal('toolsModal')" type="button">×</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="tools-grid">
+                <button class="tool-launch-card" onclick="openToolFromToolsModal('brainModal')" type="button">
+                    <span class="tool-launch-icon">🧠</span>
+                    <strong>Brain</strong>
+                    <small>State, command, and intelligence overview</small>
+                </button>
+
+                <button class="tool-launch-card" onclick="openToolFromToolsModal('memoryModal')" type="button">
+                    <span class="tool-launch-icon">🧩</span>
+                    <strong>Memory</strong>
+                    <small>Scene memory and analysis history</small>
+                </button>
+
+                <button class="tool-launch-card" onclick="openToolFromToolsModal('snapshotsModal')" type="button">
+                    <span class="tool-launch-icon">🖼</span>
+                    <strong>Snapshots</strong>
+                    <small>Captured images from live vision</small>
+                </button>
+
+                <button class="tool-launch-card" onclick="openToolFromToolsModal('healthModal')" type="button">
+                    <span class="tool-launch-icon">💠</span>
+                    <strong>System Health</strong>
+                    <small>Camera, vision, identity, and readiness</small>
+                </button>
+
+                <button class="tool-launch-card" onclick="openToolFromToolsModal('settingsModal')" type="button">
+                    <span class="tool-launch-icon">⚙</span>
+                    <strong>Settings</strong>
+                    <small>Mirror, voice, live boxes, and quick controls</small>
+                </button>
+
+                <button class="tool-launch-card" onclick="openToolFromToolsModal('logsModal')" type="button">
+                    <span class="tool-launch-icon">📜</span>
+                    <strong>Logs</strong>
+                    <small>Recent system and activity events</small>
+                </button>
+
+                <button class="tool-launch-card danger-tool-card" onclick="deleteLatestImage()" type="button">
+                    <span class="tool-launch-icon">🗑</span>
+                    <strong>Delete All Snapshots</strong>
+                    <small>Danger Zone: remove all saved local snapshots</small>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal-overlay app-modal-overlay" id="digitalTwinFullModal" onclick="closeDigitalTwinFullView(event)">
+    <div class="modal-card digital-twin-full-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>🌐 2D Digital Twin Full View</h2>
+                <p>Live spatial map, selected object, identity, access level, and decision state.</p>
+            </div>
+
+            <button class="modal-close-btn" onclick="closeDigitalTwinFullView()" type="button">×</button>
+        </div>
+
+        <div class="digital-twin-full-body">
+            <div class="digital-twin-full-main">
+                <div class="digital-twin-full-toolbar">
+                    <div class="full-view-status">
+                        <span class="status-dot"></span>
+                        <strong>Live Map</strong>
+                    </div>
+
+                    <div class="full-view-actions">
+                        <button onclick="zoomDigitalTwin(1); drawDigitalTwinFullMap();" type="button">＋ Zoom</button>
+                        <button onclick="zoomDigitalTwin(-1); drawDigitalTwinFullMap();" type="button">－ Zoom</button>
+                        <button onclick="centerDigitalTwin(); drawDigitalTwinFullMap();" type="button">⌖ Center</button>
+                    </div>
+                </div>
+
+                <div class="digital-twin-full-map-shell">
+                    <canvas id="digitalTwinFullCanvas" width="1100" height="560"></canvas>
+                </div>
+            </div>
+
+            <aside class="digital-twin-full-side">
+                <div class="full-side-card">
+                    <h3>Selected Object</h3>
+
+                    <div class="full-object-avatar" id="fullDtAvatar">👤</div>
+
+                    <div class="full-info-row">
+                        <span>Name</span>
+                        <strong id="fullDtName">-</strong>
+                    </div>
+
+                    <div class="full-info-row">
+                        <span>Type</span>
+                        <strong id="fullDtType">-</strong>
+                    </div>
+
+                    <div class="full-info-row">
+                        <span>Access</span>
+                        <strong id="fullDtAccess">-</strong>
+                    </div>
+
+                    <div class="full-info-row">
+                        <span>Known</span>
+                        <strong id="fullDtKnown">-</strong>
+                    </div>
+
+                    <div class="full-info-row">
+                        <span>Confidence</span>
+                        <strong id="fullDtConfidence">-</strong>
+                    </div>
+
+                    <div class="full-info-row">
+                        <span>Last Seen</span>
+                        <strong id="fullDtLastSeen">-</strong>
+                    </div>
+                </div>
+
+                <div class="full-side-card decision-card">
+                    <h3>Decision Engine</h3>
+
+                    <div class="decision-badge" id="fullDtDecisionBadge">
+                        Waiting
+                    </div>
+
+                    <p id="fullDtDecisionReason">
+                        Waiting for identity and map data.
+                    </p>
+                </div>
+
+                <div class="full-side-card">
+                    <h3>Map Legend</h3>
+
+                    <div class="full-legend-row">
+                        <span class="legend-dot person-dot"></span>
+                        <strong>Person</strong>
+                    </div>
+
+                    <div class="full-legend-row">
+                        <span class="legend-dot chair-dot"></span>
+                        <strong>Chair</strong>
+                    </div>
+
+                    <div class="full-legend-row">
+                        <span class="legend-dot desk-dot"></span>
+                        <strong>Desk</strong>
+                    </div>
+
+                    <div class="full-legend-row">
+                        <span class="legend-dot door-dot"></span>
+                        <strong>Door</strong>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+</div>
+<script>
+    window.toggleSettingsMenu = function (event = null) {
+        if (event && typeof event.stopPropagation === "function") {
+            event.stopPropagation();
+        }
+
+        const menu = document.getElementById("settingsDropdown");
+
+        if (!menu) {
+            console.error("settingsDropdown was not found in index.html");
+            return;
+        }
+
+        menu.classList.toggle("active");
+    };
+
+    window.closeSettingsMenu = function () {
+        const menu = document.getElementById("settingsDropdown");
+
+        if (menu) {
+            menu.classList.remove("active");
+        }
+    };
+
+    document.addEventListener("click", function (event) {
+        const wrapper = document.querySelector(".topbar-settings-wrap");
+
+        if (!wrapper) {
+            return;
+        }
+
+        if (!wrapper.contains(event.target)) {
+            window.closeSettingsMenu();
+        }
+    });
+</script>
+<script>
+    window.toggleSettingsMenu = function (event = null) {
+        if (event && typeof event.stopPropagation === "function") {
+            event.stopPropagation();
+        }
+
+        const menu = document.getElementById("settingsDropdown");
+
+        if (!menu) {
+            console.error("settingsDropdown was not found in index.html");
+            return;
+        }
+
+        menu.classList.toggle("active");
+    };
+
+    window.closeSettingsMenu = function () {
+        const menu = document.getElementById("settingsDropdown");
+
+        if (menu) {
+            menu.classList.remove("active");
+        }
+    };
+
+    document.addEventListener("click", function (event) {
+        const wrapper = document.querySelector(".topbar-settings-wrap");
+
+        if (!wrapper) {
+            return;
+        }
+
+        if (!wrapper.contains(event.target)) {
+            window.closeSettingsMenu();
+        }
+    });
+</script>
+
+    <script src="/static/js/app.js?v=fast_identity_restore_1"></script>
+</body>
+</html>

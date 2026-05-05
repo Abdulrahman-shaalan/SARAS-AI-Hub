@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SARAS AI HUB | Identity Center</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/identity.css') }}?v=userpass_1" />
+</head>
+<body>
+    <main class="identity-shell">
+        <header class="top-card glass-card">
+            <div class="brand-block">
+                <div class="brand-icon">AI</div>
+                <div>
+                    <h1>SARAS Identity Center</h1>
+                    <p>Register faces, manage access levels, and create User ID login accounts.</p>
+                </div>
+            </div>
+
+            <div class="top-actions">
+                <a class="link-btn" href="/login">Open Login</a>
+                <a class="link-btn" href="/">Open Brain</a>
+                <button class="soft-btn" id="refreshUsersBtn" type="button">Refresh List</button>
+            </div>
+        </header>
+
+        <section class="status-grid">
+            <div class="status-card glass-card">
+                <span class="status-dot green"></span>
+                <div>
+                    <strong>Identity System</strong>
+                    <small id="systemStatusText">Ready</small>
+                </div>
+            </div>
+
+            <div class="status-card glass-card">
+                <span>👥</span>
+                <div>
+                    <strong>Registered Users</strong>
+                    <small><span id="registeredCount">0</span> users</small>
+                </div>
+            </div>
+
+            <div class="status-card glass-card">
+                <span>🛡</span>
+                <div>
+                    <strong>Privacy Mode</strong>
+                    <small>Protected</small>
+                </div>
+            </div>
+
+            <div class="status-card glass-card">
+                <span>📷</span>
+                <div>
+                    <strong>Camera</strong>
+                    <small id="cameraStateText">Camera idle</small>
+                </div>
+            </div>
+        </section>
+
+        <section class="main-grid">
+            <section class="glass-card camera-panel">
+                <div class="panel-head">
+                    <div>
+                        <h2>Face Registration</h2>
+                        <p>Capture multiple samples for better recognition accuracy.</p>
+                    </div>
+
+                    <span class="badge">Admin Mode</span>
+                </div>
+
+                <div class="camera-box" id="cameraBox">
+                    <video id="identityVideo" autoplay playsinline muted></video>
+                    <canvas id="captureCanvas"></canvas>
+
+                    <div class="camera-empty" id="cameraEmpty">
+                        <div>
+                            <div class="scan-icon">◉</div>
+                            <strong>Camera Preview</strong>
+                            <span>Press Start Camera to begin registration.</span>
+                        </div>
+                    </div>
+
+                    <span class="corner tl"></span>
+                    <span class="corner tr"></span>
+                    <span class="corner bl"></span>
+                    <span class="corner br"></span>
+                </div>
+
+                <div class="camera-actions">
+                    <button class="primary-btn" id="startCameraBtn" type="button">▶ Start Camera</button>
+                    <button class="danger-btn" id="stopCameraBtn" type="button">■ Stop Camera</button>
+                    <button class="cyan-btn" id="captureSampleBtn" type="button">📸 Capture Sample</button>
+                    <button class="purple-btn" id="testRecognitionBtn" type="button">🧠 Test Recognition</button>
+                </div>
+
+                <div class="sample-grid" id="sampleGrid">
+                    <div class="sample-slot"><span>Sample 1</span></div>
+                    <div class="sample-slot"><span>Sample 2</span></div>
+                    <div class="sample-slot"><span>Sample 3</span></div>
+                    <div class="sample-slot"><span>Sample 4</span></div>
+                    <div class="sample-slot"><span>Sample 5</span></div>
+                </div>
+            </section>
+
+            <aside class="side-stack">
+                <section class="glass-card form-panel">
+                    <h2>Register New Person</h2>
+                    <p>Add a known user to SARAS memory and create login credentials.</p>
+
+                    <label class="form-label" for="personNameInput">Person Name</label>
+                    <input
+                        id="personNameInput"
+                        class="form-input"
+                        type="text"
+                        placeholder="Example: Abdulrahman"
+                        autocomplete="off"
+                    />
+
+                    <div class="two-col">
+                        <div>
+                            <label class="form-label" for="userIdInput">User ID</label>
+                            <input
+                                id="userIdInput"
+                                class="form-input"
+                                type="text"
+                                placeholder="example: abdulrahman"
+                                autocomplete="off"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="form-label" for="passwordInput">Password</label>
+                            <input
+                                id="passwordInput"
+                                class="form-input"
+                                type="text"
+                                placeholder="example: saras123"
+                                autocomplete="off"
+                            />
+                        </div>
+                    </div>
+
+                    <label class="form-label" for="accessLevelSelect">Access Level</label>
+                    <select id="accessLevelSelect" class="form-input">
+                        <option value="full_control">Full Control</option>
+                        <option value="admin">Admin</option>
+                        <option value="user">User</option>
+                        <option value="guest">Guest</option>
+                    </select>
+
+                    <label class="form-label" for="notesInput">Notes</label>
+                    <textarea
+                        id="notesInput"
+                        class="form-input notes-input"
+                        placeholder="Optional notes about this user"
+                    ></textarea>
+
+                    <div class="mini-stats">
+                        <div>
+                            <small>Captured Samples</small>
+                            <strong><span id="capturedCount">0</span> / 5</strong>
+                        </div>
+
+                        <div>
+                            <small>Minimum Required</small>
+                            <strong>3 samples</strong>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="save-btn" id="saveIdentityBtn" type="button">💾 Save Identity</button>
+                        <button class="soft-btn" id="resetSamplesBtn" type="button">Reset Samples</button>
+                    </div>
+                </section>
+
+                <section class="glass-card test-panel">
+                    <h2>Recognition Test</h2>
+                    <p>Current recognition result from the camera.</p>
+
+                    <div class="result-box" id="testResultBox">
+                        <span>⚠️</span>
+                        <div>
+                            <strong>Not tested yet</strong>
+                            <p>Capture or start the camera, then test recognition.</p>
+                        </div>
+                    </div>
+                </section>
+            </aside>
+        </section>
+
+        <section class="glass-card users-panel">
+            <div class="panel-head">
+                <div>
+                    <h2>Registered People</h2>
+                    <p>Known users stored inside SARAS identity memory.</p>
+                </div>
+
+                <button class="soft-btn" id="refreshUsersBtn2" type="button">Refresh List</button>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>User ID</th>
+                            <th>Access Level</th>
+                            <th>Samples</th>
+                            <th>Status</th>
+                            <th>Last Updated</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="usersTableBody">
+                        <tr>
+                            <td colspan="7" class="empty-row">No users loaded yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="glass-card log-panel">
+            <div class="panel-head">
+                <h2>Activity Log</h2>
+                <button class="soft-btn" id="clearLogBtn" type="button">Clear</button>
+            </div>
+
+            <div id="activityLog" class="activity-log"></div>
+        </section>
+    </main>
+
+    <div class="toast" id="toastBox"></div>
+
+    <script src="{{ url_for('static', filename='js/identity.js') }}?v=userpass_1"></script>
+</body>
+</html>

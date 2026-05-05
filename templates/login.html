@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>SARAS AI HUB | Secure Login</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}?v=saras_login_final_card_1" />
+</head>
+<body>
+    <main class="login-page">
+        <section class="login-card">
+            <div class="card-frame-glow"></div>
+
+            <header class="login-header">
+                <div class="saras-mark">
+                    <div class="mark-orbit"></div>
+                    <div class="mark-symbol">S</div>
+                </div>
+
+                <h1>SARAS</h1>
+                <h2>AI HUB</h2>
+            </header>
+
+            <nav class="login-tabs" aria-label="Login methods">
+                <button class="login-tab active" id="faceTab" onclick="switchLoginTab('face')" type="button">
+                    <span class="tab-icon">⌗</span>
+                    <span>Face</span>
+                </button>
+
+                <button class="login-tab" id="pinTab" onclick="switchLoginTab('pin')" type="button">
+                    <span class="tab-icon">⠿</span>
+                    <span>PIN</span>
+                </button>
+
+                <button class="login-tab" id="userTab" onclick="switchLoginTab('user')" type="button">
+                    <span class="tab-icon">♙</span>
+                    <span>User ID</span>
+                </button>
+            </nav>
+
+            <section class="login-body">
+                <div class="auth-mode active" id="facePanel">
+                    <div class="face-zone">
+                        <div class="side-status left-status">
+                            <div class="side-icon">🛡</div>
+                            <strong>SYSTEM</strong>
+                            <span>SECURE</span>
+                            <i></i>
+                        </div>
+
+                        <div class="face-frame" id="cameraSquare">
+                            <video id="loginVideo" autoplay playsinline muted></video>
+                            <canvas id="loginCanvas"></canvas>
+
+                            <div class="face-placeholder" id="scannerPlaceholder">
+                                <div class="wire-head">
+                                    <div class="wire-line wire-line-1"></div>
+                                    <div class="wire-line wire-line-2"></div>
+                                    <div class="wire-line wire-line-3"></div>
+                                </div>
+                                <div class="scan-ring"></div>
+                                <div class="scan-line"></div>
+                            </div>
+
+                            <span class="corner corner-tl"></span>
+                            <span class="corner corner-tr"></span>
+                            <span class="corner corner-bl"></span>
+                            <span class="corner corner-br"></span>
+                        </div>
+
+                        <div class="side-status right-status">
+                            <div class="side-icon">▣</div>
+                            <strong>LOCAL</strong>
+                            <span>MODE</span>
+                            <i></i>
+                        </div>
+                    </div>
+
+                    <p class="instruction-text" id="faceInstruction">
+                        Position your face within the frame
+                    </p>
+
+                    <button class="main-action-btn" id="faceActionBtn" onclick="startFaceRecognitionLogin()" type="button">
+                        <span>⌗</span>
+                        START FACE RECOGNITION
+                    </button>
+                </div>
+
+                <div class="auth-mode" id="pinPanel">
+                    <div class="compact-mode">
+                        <div class="mode-icon">⠿</div>
+                        <h3>PIN ACCESS</h3>
+                        <p>Enter your secure PIN to access SARAS Brain.</p>
+
+                        <input
+                            id="pinInput"
+                            class="login-input"
+                            type="password"
+                            maxlength="8"
+                            placeholder="Enter PIN"
+                            autocomplete="off"
+                        />
+
+                        <button class="main-action-btn" onclick="submitPinLogin()" type="button">
+                            🔒 VERIFY PIN
+                        </button>
+                    </div>
+                </div>
+
+                <div class="auth-mode" id="userPanel">
+                    <div class="compact-mode">
+                        <div class="mode-icon">♙</div>
+                        <h3>USER ID ACCESS</h3>
+                        <p>Sign in using your registered user identity.</p>
+
+                        <input
+                            id="userIdInput"
+                            class="login-input"
+                            type="text"
+                            placeholder="User ID or Name"
+                            autocomplete="username"
+                        />
+
+                        <input
+                            id="userPassInput"
+                            class="login-input"
+                            type="password"
+                            placeholder="Password"
+                            autocomplete="current-password"
+                        />
+
+                        <button class="main-action-btn" onclick="submitUserIdLogin()" type="button">
+                            ♙ SIGN IN
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="micro-status">
+                <div>
+                    <i></i>
+                    <span>Face Engine Ready</span>
+                </div>
+
+                <div class="micro-divider"></div>
+
+                <div>
+                    <i></i>
+                    <span>Identity DB Ready</span>
+                </div>
+            </section>
+
+            <section class="login-status-box" id="loginStatusBox">
+                <div class="status-icon">🛡</div>
+                <div>
+                    <strong id="loginStatusTitle">Identity check in progress</strong>
+                    <span id="loginStatusText">Use face recognition or choose another method.</span>
+                </div>
+            </section>
+
+            <label class="remember-row">
+                <input id="rememberSession" type="checkbox" />
+                <span>Remember this session</span>
+            </label>
+
+            <footer class="login-footer">
+                <div class="footer-item">
+                    <span class="footer-icon">🔒</span>
+                    <div>
+                        <small>PRIVACY MODE</small>
+                        <strong>ENABLED</strong>
+                    </div>
+                </div>
+
+                <div class="footer-line"></div>
+
+                <div class="footer-item">
+                    <span class="footer-icon">🧠</span>
+                    <div>
+                        <small>IDENTITY MEMORY</small>
+                        <strong>ACTIVE</strong>
+                    </div>
+                </div>
+            </footer>
+
+            <button class="demo-access" onclick="demoAccess()" type="button">
+                Demo Access
+            </button>
+
+            <div class="attempts-pill">
+                Attempts: <strong id="attemptCounter">0/3</strong>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/login.js') }}?v=saras_login_final_card_1"></script>
+</body>
+</html>
