@@ -1,4 +1,5 @@
 import os
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -45,6 +46,8 @@ class SarasVision:
 
         self.last_analysis: Optional[Dict[str, Any]] = None
         self.last_frame: Optional[np.ndarray] = None
+        self.last_frame_time: float = 0.0
+        self.frame_lock = threading.Lock()
 
         self.previous_live_boxes: List[Dict[str, Any]] = []
         self.cached_live_boxes: List[Dict[str, Any]] = []
@@ -56,12 +59,24 @@ class SarasVision:
 
     def set_current_frame(self, frame: np.ndarray) -> None:
         if frame is not None and isinstance(frame, np.ndarray) and frame.size > 0:
-            self.last_frame = frame.copy()
+            with self.frame_lock:
+                self.last_frame = frame.copy()
+                self.last_frame_time = time.time()
 
     def get_current_frame(self) -> Optional[np.ndarray]:
-        if self.last_frame is None:
+        with self.frame_lock:
+            if self.last_frame is None:
+                return None
+            return self.last_frame.copy()
+
+    def get_frame_age(self) -> Optional[float]:
+        """
+        Return the age in seconds of the last stored frame.
+        Returns None if no frame has ever been stored.
+        """
+        if not self.last_frame_time:
             return None
-        return self.last_frame.copy()
+        return time.time() - self.last_frame_time
 
     def get_last_analysis(self) -> Dict[str, Any]:
         if self.last_analysis is None:

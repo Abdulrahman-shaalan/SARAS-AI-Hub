@@ -58,3 +58,8 @@ test_models.py
 *_WORKING_*
 deployment_backup/
 old_backups/
+
+# Runtime/generated folders
+data/
+static/debug/
+static/img/
