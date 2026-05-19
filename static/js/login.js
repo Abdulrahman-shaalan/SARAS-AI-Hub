@@ -265,6 +265,9 @@ function buildFaceFormData(blob) {
    Face Login
    ========================================================= */
 
+let consecutiveFaceRecognitions = 0;
+let lastDetectedFaceName = null;
+
 async function startFaceRecognitionLogin() {
     if (isLoginBusy) {
         return;
@@ -290,76 +293,101 @@ async function startFaceRecognitionLogin() {
             "normal"
         );
 
-        await wait(900);
-        await waitForVideoReady(document.getElementById("loginVideo"));
+        consecutiveFaceRecognitions = 0;
+        lastDetectedFaceName = null;
 
-        const frameBlob = await captureLoginFrameBlob();
+        for (let attempt = 0; attempt < 8; attempt++) {
+            await wait(900);
+            await waitForVideoReady(document.getElementById("loginVideo"));
 
-        if (!frameBlob || frameBlob.size < 1000) {
-            throw new Error("Captured frame is empty. Please try again.");
-        }
+            const frameBlob = await captureLoginFrameBlob();
 
-        setLoginStatus(
-            "Matching identity",
-            "Sending face frame to SARAS identity engine.",
-            "normal"
-        );
-
-        await uploadLoginFrame(frameBlob);
-
-        const data = await recognizeLoginFace(frameBlob);
-
-        const granted =
-            data.success === true ||
-            data.granted === true ||
-            data.known === true ||
-            data.status === "success";
-
-        const denied =
-            data.success === false ||
-            data.granted === false ||
-            data.known === false ||
-            data.status === "error";
-
-        if (!granted || denied) {
-            loginAttempts += 1;
-            updateAttemptCounter();
+            if (!frameBlob || frameBlob.size < 1000) {
+                throw new Error("Captured frame is empty. Please try again.");
+            }
 
             setLoginStatus(
-                "Access denied",
-                data.message || data.error || "Unknown person detected. Try again or use PIN.",
-                "error"
+                "Matching identity",
+                "Sending face frame to SARAS identity engine.",
+                "normal"
             );
 
-            return;
+            await uploadLoginFrame(frameBlob);
+
+            const data = await recognizeLoginFace(frameBlob);
+
+            const granted =
+                data.success === true ||
+                data.granted === true ||
+                data.known === true ||
+                data.status === "success";
+
+            const denied =
+                data.success === false ||
+                data.granted === false ||
+                data.known === false ||
+                data.status === "error";
+
+            if (granted && !denied) {
+                const name =
+                    data.name ||
+                    data.current_user ||
+                    data.user ||
+                    data.identity_name ||
+                    "Verified User";
+
+                if (lastDetectedFaceName === name) {
+                    consecutiveFaceRecognitions++;
+                } else {
+                    lastDetectedFaceName = name;
+                    consecutiveFaceRecognitions = 1;
+                }
+
+                if (consecutiveFaceRecognitions >= 2) {
+                    const access =
+                        data.access_level ||
+                        data.access ||
+                        data.role ||
+                        "user";
+
+                    saveSessionIdentity(name, access, "face");
+
+                    setLoginStatus(
+                        `Welcome, ${name}`,
+                        `Access level: ${access}. Redirecting to SARAS Brain...`,
+                        "success"
+                    );
+
+                    await wait(1200);
+
+                    window.location.href = "/";
+                    return;
+                } else {
+                    setLoginStatus(
+                        "Verifying identity",
+                        `Hold still. Confirming ${name}...`,
+                        "normal"
+                    );
+                }
+            } else {
+                lastDetectedFaceName = null;
+                consecutiveFaceRecognitions = 0;
+                setLoginStatus(
+                    "Verifying...",
+                    data.message || data.error || "Analyzing face features...",
+                    "normal"
+                );
+            }
         }
 
-        const name =
-            data.name ||
-            data.current_user ||
-            data.user ||
-            data.identity_name ||
-            "Verified User";
-
-        const access =
-            data.access_level ||
-            data.access ||
-            data.role ||
-            "user";
-
-        saveSessionIdentity(name, access, "face");
+        loginAttempts += 1;
+        updateAttemptCounter();
 
         setLoginStatus(
-            `Welcome, ${name}`,
-            `Access level: ${access}. Redirecting to SARAS Brain...`,
-            "success"
+            "Access denied",
+            "Unknown person detected or failed to verify. Try again or use PIN.",
+            "error"
         );
-
-        speakLogin(`Access granted. Welcome ${name}.`);
-
-        await wait(1200);
-
-        window.location.href = "/";
     } catch (error) {
         console.error("Face login error:", error);
 
@@ -455,8 +483,6 @@ async function submitPinLogin() {
             "success"
         );
 
-        speakLogin(`Access granted. Welcome ${name}.`);
-
         await wait(900);
 
         window.location.href = "/";
@@ -531,8 +557,6 @@ async function submitUserIdLogin() {
             "success"
         );
 
-        speakLogin(`Access granted. Welcome ${name}.`);
-
         await wait(900);
 
         window.location.href = "/";
@@ -604,8 +628,16 @@ function saveSessionIdentity(name, accessLevel, method) {
 
     if (isRememberChecked()) {
         localStorage.setItem("saras_current_identity", JSON.stringify(payload));
+        localStorage.setItem("saras_logged_in_name", name);
+        localStorage.setItem("saras_access_level", accessLevel);
+        localStorage.setItem("saras_known_user", "true");
+        localStorage.setItem("saras_login_method", method);
     } else {
         sessionStorage.setItem("saras_current_identity", JSON.stringify(payload));
+        sessionStorage.setItem("saras_logged_in_name", name);
+        sessionStorage.setItem("saras_access_level", accessLevel);
+        sessionStorage.setItem("saras_known_user", "true");
+        sessionStorage.setItem("saras_login_method", method);
     }
 }
 

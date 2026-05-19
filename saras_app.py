@@ -3,6 +3,7 @@
 
 import base64
 import os
+import threading
 import time
 import traceback
 from typing import Optional, Tuple
@@ -96,6 +97,19 @@ identity_system = SarasIdentitySystem(
     face_identity=face_identity,
     vision=vision,
 )
+
+# =========================================================
+# Phase 1: Frame staleness + recognition concurrency guards
+# =========================================================
+
+# Maximum age in seconds for a frame to be considered fresh for recognition.
+LATEST_FRAME_MAX_AGE_SECONDS = 2.5
+
+# Global lock: prevents two face_recognition calls from running simultaneously.
+# dlib (used by face_recognition) is not fully thread-safe under load.
+recognition_lock = threading.Lock()
+
+print("[SARAS] recognition_lock and LATEST_FRAME_MAX_AGE_SECONDS initialised.")
 
 
 # =========================================================
@@ -3172,11 +3186,15 @@ def upload_frame():
 
             cv2.imwrite(latest_frame_path, frame)
 
-            if source == "login":
+            now_ts = time.time()
+            app.config["LATEST_FRAME_PATH"] = latest_frame_path
+            app.config["LATEST_FRAME_TIME"] = now_ts
+
+            # Store login-specific frame and timestamp for login page and identity loop.
+            if source in ("login", "identity_loop"):
                 cv2.imwrite(latest_login_frame_path, frame)
                 app.config["LATEST_LOGIN_FRAME_PATH"] = latest_login_frame_path
-
-            app.config["LATEST_FRAME_PATH"] = latest_frame_path
+                app.config["LATEST_LOGIN_FRAME_TIME"] = now_ts
 
         # -------------------------------------------------
         # Case 2: app.js sends JSON base64 image
@@ -3204,7 +3222,10 @@ def upload_frame():
             os.makedirs(TEMP_DIR, exist_ok=True)
             latest_frame_path = os.path.join(TEMP_DIR, "latest_frame.jpg")
             cv2.imwrite(latest_frame_path, frame)
+
+            now_ts = time.time()
             app.config["LATEST_FRAME_PATH"] = latest_frame_path
+            app.config["LATEST_FRAME_TIME"] = now_ts
 
         vision.set_current_frame(frame)
 
@@ -3251,34 +3272,61 @@ def login_recognize():
             }), 503
 
         frame = None
+        now = time.time()
 
-        # 1. Prefer the latest frame uploaded specifically from the login page.
+        # -----------------------------------------------------------------
+        # 1. Prefer the latest login/identity_loop frame — only if fresh.
+        # -----------------------------------------------------------------
         latest_login_frame_path = app.config.get("LATEST_LOGIN_FRAME_PATH")
+        latest_login_frame_time = float(app.config.get("LATEST_LOGIN_FRAME_TIME") or 0)
 
-        if latest_login_frame_path and os.path.exists(latest_login_frame_path):
+        if (
+            latest_login_frame_path
+            and os.path.exists(latest_login_frame_path)
+            and (now - latest_login_frame_time) <= LATEST_FRAME_MAX_AGE_SECONDS
+        ):
             frame = cv2.imread(latest_login_frame_path)
 
-        # 2. Fallback to the latest general frame.
+        # -----------------------------------------------------------------
+        # 2. Fallback to latest general frame — only if fresh.
+        # -----------------------------------------------------------------
         if frame is None:
             latest_frame_path = app.config.get("LATEST_FRAME_PATH")
+            latest_frame_time = float(app.config.get("LATEST_FRAME_TIME") or 0)
 
-            if latest_frame_path and os.path.exists(latest_frame_path):
+            if (
+                latest_frame_path
+                and os.path.exists(latest_frame_path)
+                and (now - latest_frame_time) <= LATEST_FRAME_MAX_AGE_SECONDS
+            ):
                 frame = cv2.imread(latest_frame_path)
 
-        # 3. Final fallback to vision current frame.
+        # -----------------------------------------------------------------
+        # 3. Final fallback: in-memory vision frame — only if fresh.
+        # -----------------------------------------------------------------
         if frame is None:
-            frame = vision.get_current_frame()
+            frame_age = vision.get_frame_age()
+            if frame_age is not None and frame_age <= LATEST_FRAME_MAX_AGE_SECONDS:
+                frame = vision.get_current_frame()
 
+        # -----------------------------------------------------------------
+        # 4. Reject entirely if no fresh frame is available.
+        # -----------------------------------------------------------------
         if frame is None:
             return jsonify({
-                "status": "error",
+                "status": "no_frame",
                 "success": False,
                 "granted": False,
                 "known": False,
-                "message": "No camera frame is available. Please start face recognition again.",
-            }), 400
+                "name": "Unknown",
+                "message": "No fresh camera frame available. Please keep camera active.",
+            }), 200
 
-        result = face_identity.recognize_from_frame(frame)
+        # -----------------------------------------------------------------
+        # 5. Run recognition under a lock (dlib is not fully thread-safe).
+        # -----------------------------------------------------------------
+        with recognition_lock:
+            result = face_identity.recognize_from_frame(frame)
 
         # Apply safe filter and Identity Center metadata.
         if "_safe_face_result" in globals():

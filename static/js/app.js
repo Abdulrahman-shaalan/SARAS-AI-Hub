@@ -24,6 +24,21 @@ let liveBoxesEnabled = false;
 let liveBoxesLoopId = null;
 let liveBoxesIsScanning = false;
 
+let lastValidPersonBox = null;
+let lastValidPersonBoxTime = 0;
+const PERSON_BOX_JUMP_LIMIT = 0.32;
+const PERSON_BOX_KEEP_MS = 1800;
+
+let safeLastPersonDetection = null;
+let safeLastPersonBox = null;
+let safeLastPersonTime = 0;
+
+const SAFE_PERSON_MIN_CONFIDENCE = 0.70;
+const SAFE_PERSON_MIN_WIDTH_RATIO = 0.10;
+const SAFE_PERSON_MIN_HEIGHT_RATIO = 0.14;
+const SAFE_PERSON_MAX_JUMP_RATIO = 0.30;
+const SAFE_PERSON_KEEP_MS = 1200;
+
 let sessionStartedAt = Date.now();
 let sessionTimer = null;
 
@@ -42,9 +57,10 @@ let digitalTwinObjects = [];
 let selectedTwinObject = null;
 let digitalTwinZoom = 1;
 
+let cameraRequestBusy = false;
 let currentIdentityPayload = null;
 let identityUnknownStreak = 0;
-const IDENTITY_UNKNOWN_CONFIRM_COUNT = 2;
+const IDENTITY_UNKNOWN_CONFIRM_COUNT = 5;
 
 let pendingIdentityName = "";
 let pendingIdentityCount = 0;
@@ -52,7 +68,7 @@ let lastStableIdentityName = "";
 let lastStableIdentityTime = 0;
 
 const IDENTITY_SWITCH_CONFIRM_COUNT = 2;
-const IDENTITY_STABLE_HOLD_MS = 1800;
+const IDENTITY_STABLE_HOLD_MS = 900;
 
 let lastKnownIdentity = {
     name: "",
@@ -63,11 +79,19 @@ let lastKnownIdentity = {
 };
 
 let lastLoggedIdentityEvent = "";
+let lastWelcomedIdentityName = "";
 
-const LIVE_BOX_INTERVAL_MS = 700;
-const IDENTITY_INTERVAL_MS = 800;
+const LIVE_BOX_INTERVAL_MS = 900;
+const IDENTITY_INTERVAL_MS = 700;
 let identityLoopId = null;
 let identityLoopRunning = false;
+
+let identityFailCount = 0;
+let lastIdentitySuccessTime = 0;
+let lastIdentityRequestTime = 0;
+const IDENTITY_MAX_FAILS_BEFORE_REFRESH = 8;
+const IDENTITY_REQUEST_TIMEOUT_MS = 4500;
+const IDENTITY_MIN_GAP_MS = 650;
 
 const SNAPSHOT_STORAGE_KEY = "saras_saved_snapshots";
 const MAX_SAVED_SNAPSHOTS = 6;
@@ -382,6 +406,10 @@ async function startBrowserCamera() {
         markCameraAsStarted();
         prepareOverlayCanvasSize();
 
+        identityFailCount = 0;
+        lastIdentitySuccessTime = Date.now();
+        lastIdentityRequestTime = 0;
+
         if (liveBoxesEnabled) {
             startLiveBoxesLoop();
         }
@@ -421,6 +449,10 @@ function stopBrowserCamera(showMessage = true) {
 
     markCameraAsStopped();
     showCheckingIdentityState();
+
+    identityFailCount = 0;
+    lastIdentitySuccessTime = 0;
+    lastIdentityRequestTime = 0;
 
     if (showMessage) {
         addChatMessage("assistant", "Camera stopped.");
@@ -1438,8 +1470,23 @@ function updateDigitalTwinInfo() {
         return;
     }
 
-    const identity = selectedTwinObject.identity || {};
+    const identity =
+        selectedTwinObject.identity ||
+        currentIdentityPayload ||
+        lastKnownIdentity ||
+        {};
     const normalizedIdentity = normalizeIdentityPayload(identity);
+
+    if (
+        selectedTwinObject &&
+        String(selectedTwinObject.label || "").toLowerCase().includes("person") &&
+        currentIdentityPayload &&
+        currentIdentityPayload.known
+    ) {
+        normalizedIdentity.name = currentIdentityPayload.name;
+        normalizedIdentity.accessLevel = currentIdentityPayload.accessLevel;
+        normalizedIdentity.known = true;
+    }
 
     if (titleEl) titleEl.textContent = `Selected: ${selectedTwinObject.displayLabel}`;
     if (typeEl) typeEl.textContent = selectedTwinObject.displayLabel;
@@ -1464,9 +1511,9 @@ function updateDigitalTwinInfo() {
         lastSeenEl.textContent = selectedTwinObject.lastSeen || "-";
     }
     if (document.getElementById("digitalTwinFullCanvas")) {
-    syncDigitalTwinFullInfo();
-    drawDigitalTwinFullMap();
-}
+        syncDigitalTwinFullInfo();
+        drawDigitalTwinFullMap();
+    }
 }
 
 function zoomDigitalTwin(direction) {
@@ -1748,6 +1795,21 @@ function updateIdentityUI(identity) {
         }
     }
 
+    if (isKnown && identity.name !== lastWelcomedIdentityName) {
+        lastWelcomedIdentityName = identity.name;
+
+        if (typeof addChatMessage === "function") {
+            addChatMessage(
+                "assistant",
+                `Welcome back, ${identity.name}. Identity verified.`
+            );
+        }
+
+        if (typeof speakText === "function" && !isMuted) {
+            speakText(`Welcome back, ${identity.name}. Identity verified.`);
+        }
+    }
+
     if (identityTopName) {
         identityTopName.textContent = isKnown ? identity.name : "Unknown";
     }
@@ -1834,19 +1896,63 @@ function updateIdentityUI(identity) {
     }
 
     currentIdentityPayload = {
-    ...identity,
-    known: isKnown,
-    privacyMode: privacyMode,
-    fullControl: isFullControl,
-    full_control: isFullControl
-};
+        ...identity,
+        known: isKnown,
+        privacyMode: privacyMode,
+        fullControl: isFullControl,
+        full_control: isFullControl
+    };
 
-updateUserManagementButtonVisibility();
-updateDigitalTwinInfo();
-syncIdentityModal();
+    forceSyncPersonIdentity(currentIdentityPayload);
+
+    updateUserManagementButtonVisibility();
+    updateDigitalTwinInfo();
+    syncIdentityModal();
+}
+
+function forceSyncPersonIdentity(identity) {
+    if (!identity || typeof identity !== "object") {
+        return;
+    }
+
+    currentIdentityPayload = {
+        ...identity,
+        known: Boolean(identity.known),
+        privacyMode: Boolean(identity.privacyMode),
+        fullControl: Boolean(identity.fullControl || identity.full_control),
+        full_control: Boolean(identity.fullControl || identity.full_control)
+    };
+
+    if (Array.isArray(digitalTwinObjects)) {
+        digitalTwinObjects = digitalTwinObjects.map((obj) => {
+            const label = String(obj?.label || "").toLowerCase();
+
+            if (label.includes("person")) {
+                return {
+                    ...obj,
+                    identity: currentIdentityPayload,
+                    lastSeen: currentIdentityPayload.lastCheck || new Date().toLocaleTimeString()
+                };
+            }
+
+            return obj;
+        });
+    }
+
+    if (
+        selectedTwinObject &&
+        String(selectedTwinObject.label || "").toLowerCase().includes("person")
+    ) {
+        selectedTwinObject = {
+            ...selectedTwinObject,
+            identity: currentIdentityPayload,
+            lastSeen: currentIdentityPayload.lastCheck || new Date().toLocaleTimeString()
+        };
+    }
 }
 
 function updateIdentityFromPayload(data) {
+    console.log("SARAS updateIdentityFromPayload input:", data);
     const identityPayload = extractIdentityPayload(data);
 
     if (!identityPayload) {
@@ -1854,6 +1960,8 @@ function updateIdentityFromPayload(data) {
     }
 
     const identity = normalizeIdentityPayload(identityPayload);
+    console.log("SARAS normalized identity:", identity);
+    const now = Date.now();
 
     if (!identity.known) {
         identityUnknownStreak += 1;
@@ -1865,15 +1973,19 @@ function updateIdentityFromPayload(data) {
             currentName !== "Unknown" &&
             identityUnknownStreak < IDENTITY_UNKNOWN_CONFIRM_COUNT
         ) {
-            updateBrainState(
-                lastKnownIdentity.fullControl
-                    ? "Authorized"
-                    : "Limited Access"
-            );
+            syncIdentityEverywhere({
+                ...lastKnownIdentity,
+                name: currentName,
+                known: true,
+                lastCheck: new Date().toLocaleTimeString()
+            });
             return;
         }
 
-        updateIdentityUI({
+        pendingIdentityName = "";
+        pendingIdentityCount = 0;
+
+        syncIdentityEverywhere({
             name: "Unknown",
             known: false,
             accessLevel: "limited",
@@ -1887,7 +1999,101 @@ function updateIdentityFromPayload(data) {
     }
 
     identityUnknownStreak = 0;
+
+    const incomingName = String(identity.name || "").trim();
+    const currentName = String(lastKnownIdentity.name || "").trim();
+
+    // First successful recognition should appear immediately.
+    if (!currentName || currentName === "Unknown") {
+        pendingIdentityName = "";
+        pendingIdentityCount = 0;
+        lastStableIdentityName = incomingName;
+        lastStableIdentityTime = now;
+        syncIdentityEverywhere(identity);
+        return;
+    }
+
+    // Same person: update immediately.
+    if (incomingName === currentName) {
+        pendingIdentityName = "";
+        pendingIdentityCount = 0;
+        lastStableIdentityName = incomingName;
+        lastStableIdentityTime = now;
+        syncIdentityEverywhere(identity);
+        return;
+    }
+
+    // Different known person: confirm quickly, not slowly.
+    if (pendingIdentityName !== incomingName) {
+        pendingIdentityName = incomingName;
+        pendingIdentityCount = 1;
+
+        // Keep old user visible while confirming the new user.
+        syncIdentityEverywhere({
+            ...lastKnownIdentity,
+            name: currentName,
+            known: true,
+            lastCheck: new Date().toLocaleTimeString()
+        });
+        return;
+    }
+
+    pendingIdentityCount += 1;
+
+    if (pendingIdentityCount < IDENTITY_SWITCH_CONFIRM_COUNT) {
+        syncIdentityEverywhere({
+            ...lastKnownIdentity,
+            name: currentName,
+            known: true,
+            lastCheck: new Date().toLocaleTimeString()
+        });
+        return;
+    }
+
+    pendingIdentityName = "";
+    pendingIdentityCount = 0;
+    lastStableIdentityName = incomingName;
+    lastStableIdentityTime = now;
+
+    syncIdentityEverywhere(identity);
+}
+
+function syncIdentityEverywhere(identity) {
+    if (!identity || typeof identity !== "object") {
+        return;
+    }
+
     updateIdentityUI(identity);
+
+    currentIdentityPayload = {
+        ...identity,
+        known: Boolean(identity.known),
+        privacyMode: Boolean(identity.privacyMode),
+        fullControl: Boolean(identity.fullControl || identity.full_control),
+        full_control: Boolean(identity.fullControl || identity.full_control)
+    };
+
+    if (selectedTwinObject && selectedTwinObject.label && selectedTwinObject.label.includes("person")) {
+        selectedTwinObject.identity = currentIdentityPayload;
+        selectedTwinObject.lastSeen = identity.lastCheck || new Date().toLocaleTimeString();
+    }
+
+    if (Array.isArray(digitalTwinObjects)) {
+        digitalTwinObjects = digitalTwinObjects.map((obj) => {
+            if (obj && obj.label && String(obj.label).includes("person")) {
+                return {
+                    ...obj,
+                    identity: currentIdentityPayload,
+                    lastSeen: identity.lastCheck || new Date().toLocaleTimeString()
+                };
+            }
+            return obj;
+        });
+    }
+
+    updateDigitalTwinInfo();
+    drawDigitalTwinMap();
+    syncIdentityModal();
 }
 
 /* =========================================================
@@ -2122,10 +2328,18 @@ function updateAudioStatus() {
 
     if (isListening) {
         audioStatusValue.textContent = "Listening";
-        return;
+    } else {
+        audioStatusValue.textContent = isMuted ? "Muted" : "Active";
     }
 
-    audioStatusValue.textContent = isMuted ? "Muted" : "Active";
+    const voiceBtn = document.getElementById("voiceInputBtn");
+    if (voiceBtn) {
+        if (isListening) {
+            voiceBtn.classList.add("listening");
+        } else {
+            voiceBtn.classList.remove("listening");
+        }
+    }
 }
 
 function togglePhoneMute() {
@@ -2306,6 +2520,11 @@ async function runLiveBoxScan() {
     }
 
     try {
+        if (cameraRequestBusy) {
+            return;
+        }
+
+        cameraRequestBusy = true;
         liveBoxesIsScanning = true;
 
         await uploadCurrentFrame();
@@ -2316,13 +2535,18 @@ async function runLiveBoxScan() {
 
         const detections = extractDetectionsFromPayload(data);
 
-        console.log("SARAS Live Boxes detections:", detections);
+        // console.log("SARAS Live Boxes detections:", detections);
 
-        if (Array.isArray(detections) && detections.length > 0) {
-            lastDetections = detections;
-            updateObjectsCount(detections.length);
+        const cameraVideo = document.getElementById("cameraVideo");
+        const videoWidth = cameraVideo?.videoWidth || 960;
+        const videoHeight = cameraVideo?.videoHeight || 540;
+        const safeDetections = filterSafeLiveBoxes(detections, videoWidth, videoHeight);
+
+        if (Array.isArray(safeDetections) && safeDetections.length > 0) {
+            lastDetections = safeDetections;
+            updateObjectsCount(safeDetections.length);
             prepareOverlayCanvasSize();
-            drawLiveBoxes(detections);
+            drawLiveBoxes(safeDetections);
         } else {
             lastDetections = [];
             updateObjectsCount(0);
@@ -2332,6 +2556,7 @@ async function runLiveBoxScan() {
         console.error("Live boxes scan error:", error);
     } finally {
         liveBoxesIsScanning = false;
+        cameraRequestBusy = false;
     }
 }
 
@@ -2365,6 +2590,13 @@ function clearLiveBoxesOverlay() {
     }
 
     context.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+    lastValidPersonBox = null;
+    lastValidPersonBoxTime = 0;
+
+    safeLastPersonDetection = null;
+    safeLastPersonBox = null;
+    safeLastPersonTime = 0;
 }
 
 function prepareOverlayCanvasSize() {
@@ -2418,7 +2650,11 @@ function drawLiveBoxes(detections) {
     const videoHeight = cameraVideo.videoHeight || 540;
 
     detections.forEach((det) => {
-        const box = normalizeDetectionBox(det, videoWidth, videoHeight);
+        let box = normalizeDetectionBox(det, videoWidth, videoHeight);
+
+        const label = det.label || det.name || det.class_name || "object";
+
+        box = stabilizePersonBox(box, label, videoWidth, videoHeight);
 
         if (!box) {
             return;
@@ -2436,7 +2672,6 @@ function drawLiveBoxes(detections) {
             x = overlayCanvas.width - x - width;
         }
 
-        const label = det.label || det.name || det.class_name || "object";
         const confidence = det.confidence !== undefined
             ? Number(det.confidence).toFixed(2)
             : "";
@@ -2462,6 +2697,159 @@ function drawLiveBoxes(detections) {
         context.fillStyle = "#e0f2fe";
         context.fillText(text, x + 9, labelY + 18);
     });
+}
+
+function stabilizePersonBox(box, label, videoWidth, videoHeight) {
+    const text = String(label || "").toLowerCase();
+
+    if (!text.includes("person") || !box) {
+        return box;
+    }
+
+    const now = Date.now();
+
+    const centerX = box.x + box.width / 2;
+    const centerY = box.y + box.height / 2;
+
+    // Reject impossible or very tiny boxes.
+    if (
+        box.width <= 0 ||
+        box.height <= 0 ||
+        box.width < videoWidth * 0.10 ||
+        box.height < videoHeight * 0.10
+    ) {
+        if (lastValidPersonBox && now - lastValidPersonBoxTime < PERSON_BOX_KEEP_MS) {
+            return lastValidPersonBox;
+        }
+        return null;
+    }
+
+    // If the new person box suddenly jumps far away, keep the previous good box.
+    if (lastValidPersonBox && now - lastValidPersonBoxTime < PERSON_BOX_KEEP_MS) {
+        const oldCenterX = lastValidPersonBox.x + lastValidPersonBox.width / 2;
+        const oldCenterY = lastValidPersonBox.y + lastValidPersonBox.height / 2;
+
+        const dx = Math.abs(centerX - oldCenterX) / videoWidth;
+        const dy = Math.abs(centerY - oldCenterY) / videoHeight;
+
+        if (dx > PERSON_BOX_JUMP_LIMIT || dy > PERSON_BOX_JUMP_LIMIT) {
+            return lastValidPersonBox;
+        }
+    }
+
+    lastValidPersonBox = box;
+    lastValidPersonBoxTime = now;
+
+    return box;
+}
+
+function getDetectionConfidence(det) {
+    return Number(det.confidence ?? det.score ?? det.probability ?? 0);
+}
+
+function getDetectionLabel(det) {
+    return String(det.label || det.name || det.class_name || det.class || "object").toLowerCase();
+}
+
+function filterSafeLiveBoxes(detections, videoWidth, videoHeight) {
+    if (!Array.isArray(detections)) {
+        return [];
+    }
+
+    const now = Date.now();
+
+    const safeNonPersons = detections.filter((det) => {
+        const label = getDetectionLabel(det);
+        const box = normalizeDetectionBox(det, videoWidth, videoHeight);
+
+        if (!box) {
+            return false;
+        }
+
+        if (label.includes("person")) {
+            return false;
+        }
+
+        // Keep non-person detections, but remove impossible boxes.
+        return (
+            box.width > videoWidth * 0.04 &&
+            box.height > videoHeight * 0.04 &&
+            box.x >= -videoWidth * 0.05 &&
+            box.y >= -videoHeight * 0.05 &&
+            box.x + box.width <= videoWidth * 1.05 &&
+            box.y + box.height <= videoHeight * 1.05
+        );
+    });
+
+    const personCandidates = detections
+        .filter((det) => {
+            const label = getDetectionLabel(det);
+            const confidence = getDetectionConfidence(det);
+            const box = normalizeDetectionBox(det, videoWidth, videoHeight);
+
+            if (!label.includes("person") || !box) {
+                return false;
+            }
+
+            if (confidence < SAFE_PERSON_MIN_CONFIDENCE) {
+                return false;
+            }
+
+            if (
+                box.width < videoWidth * SAFE_PERSON_MIN_WIDTH_RATIO ||
+                box.height < videoHeight * SAFE_PERSON_MIN_HEIGHT_RATIO
+            ) {
+                return false;
+            }
+
+            if (
+                box.x < -videoWidth * 0.05 ||
+                box.y < -videoHeight * 0.05 ||
+                box.x + box.width > videoWidth * 1.05 ||
+                box.y + box.height > videoHeight * 1.05
+            ) {
+                return false;
+            }
+
+            return true;
+        })
+        .sort((a, b) => getDetectionConfidence(b) - getDetectionConfidence(a));
+
+    const bestPersons = personCandidates.slice(0, 2);
+    const primaryPerson = bestPersons[0] || null;
+
+    if (!primaryPerson) {
+        if (safeLastPersonDetection && now - safeLastPersonTime < SAFE_PERSON_KEEP_MS) {
+            return [safeLastPersonDetection, ...safeNonPersons];
+        }
+
+        safeLastPersonDetection = null;
+        safeLastPersonBox = null;
+        return safeNonPersons;
+    }
+
+    const newBox = normalizeDetectionBox(primaryPerson, videoWidth, videoHeight);
+
+    // Apply jump guard only to the primary (highest confidence) person.
+    if (safeLastPersonBox && now - safeLastPersonTime < SAFE_PERSON_KEEP_MS) {
+        const newCenterX = newBox.x + newBox.width / 2;
+        const newCenterY = newBox.y + newBox.height / 2;
+        const oldCenterX = safeLastPersonBox.x + safeLastPersonBox.width / 2;
+        const oldCenterY = safeLastPersonBox.y + safeLastPersonBox.height / 2;
+
+        const dx = Math.abs(newCenterX - oldCenterX) / videoWidth;
+        const dy = Math.abs(newCenterY - oldCenterY) / videoHeight;
+
+        if (dx > SAFE_PERSON_MAX_JUMP_RATIO || dy > SAFE_PERSON_MAX_JUMP_RATIO) {
+            return [safeLastPersonDetection, ...safeNonPersons];
+        }
+    }
+
+    safeLastPersonDetection = primaryPerson;
+    safeLastPersonBox = newBox;
+    safeLastPersonTime = now;
+
+    return [...bestPersons, ...safeNonPersons];
 }
 
 function normalizeDetectionBox(det, videoWidth, videoHeight) {
@@ -2657,6 +3045,8 @@ async function runDemoMode() {
 
 async function logoutIdentity() {
     try {
+        lastWelcomedIdentityName = "";
+        lastLoggedIdentityEvent = "";
         stopLiveBoxesLoop();
         stopIdentityLoop();
 
@@ -2702,28 +3092,33 @@ async function logoutIdentity() {
 
 /* =========================================================
    Fast Identity Loop
-   ========================================================= */
+========================================================= */
+
+function stopIdentityLoop() {
+    try {
+        if (typeof identityLoopId !== "undefined" && identityLoopId) {
+            clearInterval(identityLoopId);
+            identityLoopId = null;
+        }
+
+        if (typeof identityLoopRunning !== "undefined") {
+            identityLoopRunning = false;
+        }
+
+        console.log("Identity loop stopped.");
+        return true;
+    } catch (error) {
+        console.warn("stopIdentityLoop error:", error);
+        return false;
+    }
+}
+
+window.stopIdentityLoop = stopIdentityLoop;
 
 function startIdentityLoop() {
     stopIdentityLoop();
 
-    setTimeout(async () => {
-        if (identityLoopRunning) {
-            return;
-        }
-
-        identityLoopRunning = true;
-
-        try {
-            await runIdentityCheck();
-        } catch (error) {
-            console.warn("Initial identity loop error:", error);
-        } finally {
-            identityLoopRunning = false;
-        }
-    }, 500);
-
-    identityLoopId = setInterval(async () => {
+    const runLoopOnce = async () => {
         if (identityLoopRunning) {
             return;
         }
@@ -2737,87 +3132,57 @@ function startIdentityLoop() {
         } finally {
             identityLoopRunning = false;
         }
-    }, IDENTITY_INTERVAL_MS);
+    };
+
+    setTimeout(runLoopOnce, 150);
+
+    identityLoopId = setInterval(runLoopOnce, IDENTITY_INTERVAL_MS);
+}
+function handleStableIdentityUpdate(payload) {
+    try {
+        if (!payload || typeof payload !== "object") {
+            return;
+        }
+
+        if (typeof updateIdentityFromPayload === "function") {
+            updateIdentityFromPayload(payload);
+            return;
+        }
+
+        if (typeof handleBackendPayload === "function") {
+            handleBackendPayload(payload);
+            return;
+        }
+
+        console.warn("No identity update handler found.");
+    } catch (error) {
+        console.warn("handleStableIdentityUpdate error:", error);
+    }
 }
 
-function stopIdentityLoop() {
-    if (identityLoopId) {
-        clearInterval(identityLoopId);
-        identityLoopId = null;
-    }
+window.handleStableIdentityUpdate = handleStableIdentityUpdate;
 
-    identityLoopRunning = false;
+function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    return fetch(url, {
+        ...options,
+        signal: controller.signal
+    }).finally(() => {
+        clearTimeout(timer);
+    });
 }
 
-function handleStableIdentityUpdate(data) {
-    if (!data || typeof data !== "object") {
-        return;
-    }
-
-    const incomingName = String(
-        data.name ||
-        data.user ||
-        data.username ||
-        data.identity ||
-        "Unknown"
-    ).trim();
-
-    const isKnown = data.known === true || data.granted === true;
-
-    if (!incomingName || incomingName.toLowerCase() === "unknown" || !isKnown) {
-        return;
-    }
-
+async function runIdentityCheck() {
     const now = Date.now();
 
-    const currentName = String(
-        currentIdentityPayload?.name ||
-        lastKnownIdentity?.name ||
-        lastStableIdentityName ||
-        ""
-    ).trim();
-
-    const normalizedIncoming = incomingName.toLowerCase();
-    const normalizedCurrent = currentName.toLowerCase();
-
-    if (!currentName || normalizedCurrent === "unknown" || normalizedIncoming === normalizedCurrent) {
-        updateIdentityFromPayload(data);
-
-        lastStableIdentityName = incomingName;
-        lastStableIdentityTime = now;
-        pendingIdentityName = "";
-        pendingIdentityCount = 0;
-
+    if (now - lastIdentityRequestTime < IDENTITY_MIN_GAP_MS) {
         return;
     }
 
-    if (normalizedIncoming === pendingIdentityName.toLowerCase()) {
-        pendingIdentityCount += 1;
-    } else {
-        pendingIdentityName = incomingName;
-        pendingIdentityCount = 1;
-    }
+    lastIdentityRequestTime = now;
 
-    console.log(
-        "SARAS identity switch pending:",
-        incomingName,
-        pendingIdentityCount,
-        "/",
-        IDENTITY_SWITCH_CONFIRM_COUNT
-    );
-
-    const stableHoldActive = now - lastStableIdentityTime < IDENTITY_STABLE_HOLD_MS;
-
-    if (pendingIdentityCount >= IDENTITY_SWITCH_CONFIRM_COUNT || !stableHoldActive) {
-        updateIdentityFromPayload(data);
-        lastStableIdentityName = incomingName;
-        lastStableIdentityTime = now;
-        pendingIdentityName = "";
-        pendingIdentityCount = 0;
-  
-  }
-}
-async function runIdentityCheck() {
     const cameraVideo = document.getElementById("cameraVideo");
 
     if (!cameraVideo || !cameraVideo.srcObject || cameraVideo.readyState < 2) {
@@ -2830,12 +3195,18 @@ async function runIdentityCheck() {
         return;
     }
 
-    const width = cameraVideo.videoWidth || 320;
-    const height = cameraVideo.videoHeight || 240;
+    const sourceWidth = cameraVideo.videoWidth || 640;
+    const sourceHeight = cameraVideo.videoHeight || 360;
 
-    if (!width || !height) {
+    if (!sourceWidth || !sourceHeight) {
         return;
     }
+
+    const targetWidth = 420;
+    const targetHeight = Math.round((sourceHeight / sourceWidth) * targetWidth);
+
+    captureCanvas.width = targetWidth;
+    captureCanvas.height = targetHeight;
 
     const ctx = captureCanvas.getContext("2d");
 
@@ -2843,12 +3214,10 @@ async function runIdentityCheck() {
         return;
     }
 
-    captureCanvas.width = width;
-    captureCanvas.height = height;
-    ctx.drawImage(cameraVideo, 0, 0, width, height);
+    ctx.drawImage(cameraVideo, 0, 0, targetWidth, targetHeight);
 
     const blob = await new Promise((resolve) => {
-        captureCanvas.toBlob(resolve, "image/jpeg", 0.7);
+        captureCanvas.toBlob(resolve, "image/jpeg", 0.72);
     });
 
     if (!blob) {
@@ -2856,38 +3225,64 @@ async function runIdentityCheck() {
     }
 
     const formData = new FormData();
-    formData.append("frame", blob, "dashboard_identity_frame.jpg");
+    formData.append("frame", blob, `dashboard_identity_${Date.now()}.jpg`);
     formData.append("source", "identity_loop");
+    formData.append("timestamp", String(Date.now()));
 
-    const uploadResponse = await fetch("/upload_frame", {
-        method: "POST",
-        body: formData
-    });
+    try {
+        const uploadResponse = await fetchWithTimeout("/upload_frame", {
+            method: "POST",
+            body: formData,
+            cache: "no-store"
+        }, IDENTITY_REQUEST_TIMEOUT_MS);
 
-    if (!uploadResponse.ok) {
-        console.warn("Identity frame upload failed:", uploadResponse.status);
-        return;
-    }
-
-    const response = await fetch("/login_recognize", {
-        method: "POST",
-        headers: {
-            "Accept": "application/json"
+        if (!uploadResponse.ok) {
+            identityFailCount += 1;
+            console.warn("Identity frame upload failed:", uploadResponse.status);
+            return;
         }
-    });
 
-    if (!response.ok) {
-        console.warn("Fast identity recognition failed:", response.status);
-        return;
+        const response = await fetchWithTimeout(`/login_recognize?t=${Date.now()}`, {
+            method: "POST",
+            headers: {
+                "Accept": "application/json",
+                "Cache-Control": "no-store"
+            },
+            cache: "no-store"
+        }, IDENTITY_REQUEST_TIMEOUT_MS);
+
+        if (!response.ok) {
+            identityFailCount += 1;
+            console.warn("Fast identity recognition failed:", response.status);
+            return;
+        }
+
+        const data = await response.json();
+        console.log("SARAS /login_recognize response:", data);
+
+        if (!data || typeof data !== "object") {
+            identityFailCount += 1;
+            return;
+        }
+
+        identityFailCount = 0;
+        lastIdentitySuccessTime = Date.now();
+
+        handleStableIdentityUpdate(data);
+    } catch (error) {
+        identityFailCount += 1;
+        console.warn("runIdentityCheck error:", error);
+    } finally {
+        if (identityFailCount >= IDENTITY_MAX_FAILS_BEFORE_REFRESH) {
+            console.warn("Identity loop had repeated failures. Restarting identity loop only.");
+            identityFailCount = 0;
+            stopIdentityLoop();
+
+            setTimeout(() => {
+                startIdentityLoop();
+            }, 1200);
+        }
     }
-
-    const data = await response.json();
-
-    if (!data || typeof data !== "object") {
-        return;
-    }
-
-    handleStableIdentityUpdate(data);
 }
 
 /* =========================================================
@@ -3384,6 +3779,12 @@ function updateThemeToggleButton() {
 
     if (text) {
         text.textContent = isDark ? "Light Mode" : "Dark Mode";
+    }
+
+    const topBtn = document.getElementById("topThemeBtn");
+    if (topBtn) {
+        topBtn.textContent = isDark ? "☀️" : "🌙";
+        topBtn.title = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
     }
 }
 /* =========================================================

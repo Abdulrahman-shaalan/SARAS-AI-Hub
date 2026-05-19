@@ -458,10 +458,13 @@ button {
 }
 
 @keyframes scanMove {
-    0%, 100% {
+
+    0%,
+    100% {
         transform: translateY(-66px);
         opacity: 0.35;
     }
+
     50% {
         transform: translateY(66px);
         opacity: 1;
@@ -822,6 +825,7 @@ button {
 }
 
 @media (max-width: 760px) {
+
     html,
     body {
         height: auto;
