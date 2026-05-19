@@ -1,57 +1,52 @@
 # Python
+venv/
 __pycache__/
-*.py[cod]
+*.pyc
 *.pyo
 *.pyd
 .Python
-venv/
-env/
-ENV/
-.venv/
-pip-wheel-metadata/
-.pytest_cache/
-.mypy_cache/
 
-# Flask / environment secrets
+# Environment
 .env
-.env.*
-instance/
+.env.local
+
+# macOS
+.DS_Store
+
+# Logs
 *.log
 
-# macOS / editor
-.DS_Store
+# Backup folders (created by SARAS dev workflow)
+deployment_backup/
+old_backups/
+archive/
+
+# Face recognition database (private / user-specific)
+data/known_faces.dat
+data/*.dat
+data/*.pkl
+data/*.pickle
+
+# Generated files
+static/snapshots/
+static/temp/
+static/analysis/
+temp/
+tmp/
+
+# Model weights (too large for git; download on server or use .gitattributes LFS)
+# Comment these out if you ARE storing models in git:
+*.pt
+*.pth
+*.onnx
+
+# IDE
 .vscode/
 .idea/
 
-# Temporary media
-temp/
-static/temp/
-*.wav
-*.webm
-*.mp3
-*.mp4
-
-# Snapshots and captured images
-static/snapshots/
-snapshots/
-*.jpg
-*.jpeg
-*.png
-*.heic
-
-# Face / identity sensitive data
-data/known_faces.dat
-data/known_faces*.dat
-data/identity_users_meta.json
-data/*identity*
-data/*face*
-
-# Local database / cache
-*.sqlite
-*.sqlite3
-*.db
-
-# Reports / generated files
-*.pdf
-*.docx
-*.pptx
+# Test / patch scripts
+apply_decision_engine_patch.py
+check_js_basic.py
+update_css.py
+clean_login_css.py
+test_models.py
