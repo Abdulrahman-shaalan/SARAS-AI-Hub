@@ -109,7 +109,10 @@ LATEST_FRAME_MAX_AGE_SECONDS = 2.5
 # dlib (used by face_recognition) is not fully thread-safe under load.
 recognition_lock = threading.Lock()
 
-print("[SARAS] recognition_lock and LATEST_FRAME_MAX_AGE_SECONDS initialised.")
+# Uptime tracking — set once at startup.
+APP_START_TIME = time.time()
+
+print("[SARAS] recognition_lock, LATEST_FRAME_MAX_AGE_SECONDS and APP_START_TIME initialised.")
 
 
 # =========================================================
@@ -4660,3 +4663,97 @@ def api_snapshot_compatibility():
                 status="error",
             )
         ), 500
+
+
+# =========================================================
+# SARAS v2 — System Health Monitor
+# =========================================================
+
+@app.route("/api/system_health", methods=["GET", "POST"])
+def api_system_health():
+    """
+    Lightweight status endpoint — only reads existing in-memory state.
+    Never calls heavy vision or face recognition code.
+    Never exposes API keys.
+    """
+    try:
+        now = time.time()
+
+        # --- Uptime ---
+        uptime_seconds = round(now - APP_START_TIME, 1)
+
+        # --- AI provider info (read from general_ai if available) ---
+        ai_provider = os.getenv("SARAS_AI_PROVIDER", "openrouter")
+        ai_key_configured = bool(os.getenv("OPENROUTER_API_KEY", "").strip())
+
+        if general_ai is not None:
+            try:
+                ai_status = general_ai.status()
+                ai_provider = ai_status.get("provider", ai_provider)
+                # Check key via status dict if available, without re-reading env.
+                if "api_key_set" in ai_status:
+                    ai_key_configured = bool(ai_status["api_key_set"])
+            except Exception:
+                pass
+
+        # --- Frame freshness ---
+        frame_age = vision.get_frame_age()          # None if never received
+        latest_frame_age = round(frame_age, 2) if frame_age is not None else None
+
+        if frame_age is not None and frame_age <= LATEST_FRAME_MAX_AGE_SECONDS:
+            camera_status = "active"
+        else:
+            camera_status = "waiting"
+
+        # --- Identity state (read global dict — no recognition call) ---
+        id_state = dict(identity_state)             # shallow copy — safe
+        identity_known = bool(id_state.get("known", False))
+        identity_user = id_state.get("current_user", "Unknown") or "Unknown"
+        access_level = id_state.get("access_level", "limited") or "limited"
+
+        if identity_known:
+            identity_status = f"Authorized: {identity_user}"
+        elif camera_status == "active":
+            identity_status = "Checking"
+        else:
+            identity_status = "Waiting"
+
+        # --- Readiness score (simple heuristic, 0-100) ---
+        score = 60                                  # base: server running
+        if camera_status == "active":
+            score += 20
+        if identity_known:
+            score += 10
+        if ai_key_configured:
+            score += 5
+        if face_identity is not None:
+            score += 5
+        readiness_score = min(score, 100)
+
+        return jsonify({
+            "success": True,
+            "version": "SARAS v2",
+            "server_time": time.strftime("%H:%M:%S"),
+            "uptime_seconds": uptime_seconds,
+            "ai_provider": ai_provider,
+            "ai_key_configured": ai_key_configured,
+            "latest_frame_age": latest_frame_age,
+            "camera_status": camera_status,
+            "identity_status": identity_status,
+            "identity_user": identity_user,
+            "identity_known": identity_known,
+            "access_level": access_level,
+            "live_backend": True,
+            "readiness_score": readiness_score,
+            "last_error": "None",
+        })
+
+    except Exception as exc:
+        traceback.print_exc()
+        return jsonify({
+            "success": False,
+            "version": "SARAS v2",
+            "server_time": time.strftime("%H:%M:%S"),
+            "live_backend": True,
+            "last_error": str(exc),
+        }), 500

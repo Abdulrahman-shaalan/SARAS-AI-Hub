@@ -122,6 +122,10 @@ function initializeDashboard() {
 
     startIdentityLoop();
 
+    // System Health Monitor — poll every 5 seconds.
+    fetchSystemHealth();
+    setInterval(fetchSystemHealth, 5000);
+
     window.addEventListener("resize", () => {
         prepareOverlayCanvasSize();
 
@@ -4100,3 +4104,99 @@ document.addEventListener("click", (event) => {
         closeSettingsMenu();
     }
 });
+
+/* =========================================================
+   SARAS v2 — System Health Monitor
+   Polls /api/system_health every 5 seconds.
+   Only writes to the existing #healthModal elements.
+   ========================================================= */
+
+async function fetchSystemHealth() {
+    try {
+        const fetcher = typeof fetchWithTimeout === "function"
+            ? fetchWithTimeout
+            : (url, opts) => fetch(url, opts);
+
+        const response = await fetcher("/api/system_health", {
+            method: "GET",
+            cache: "no-store",
+            headers: { "Accept": "application/json" }
+        }, 4000);
+
+        if (!response.ok) {
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!data || !data.success) {
+            return;
+        }
+
+        // --- Readiness score ---
+        const scoreEl = document.getElementById("systemReadinessScore");
+        if (scoreEl) {
+            scoreEl.textContent = data.readiness_score + "%";
+        }
+
+        // --- Camera status ---
+        const cameraEl = document.getElementById("healthCameraStatus");
+        if (cameraEl) {
+            cameraEl.textContent = data.camera_status === "active" ? "Active" : "Waiting";
+            _setHealthBoxState(cameraEl, data.camera_status === "active" ? "green" : "yellow");
+        }
+
+        // --- Vision status ---
+        const visionEl = document.getElementById("healthVisionStatus");
+        if (visionEl) {
+            visionEl.textContent = "Online";
+            _setHealthBoxState(visionEl, "green");
+        }
+
+        // --- Identity status ---
+        const identityEl = document.getElementById("healthIdentityStatus");
+        if (identityEl) {
+            identityEl.textContent = data.identity_status || "Waiting";
+            _setHealthBoxState(
+                identityEl,
+                data.identity_known ? "green" : (data.camera_status === "active" ? "yellow" : "grey")
+            );
+        }
+
+        // --- Audio status (unchanged — always Active if server is up) ---
+        const audioEl = document.getElementById("healthAudioStatus");
+        if (audioEl) {
+            audioEl.textContent = "Active";
+            _setHealthBoxState(audioEl, "green");
+        }
+
+        // --- Last error ---
+        const errEl = document.getElementById("healthLastError");
+        if (errEl) {
+            errEl.textContent = data.last_error || "None";
+        }
+
+    } catch (err) {
+        console.warn("[SARAS] fetchSystemHealth failed:", err.message || err);
+    }
+}
+
+/**
+ * Helper: sets green / yellow / grey colour class on a health box element.
+ * Reads parent .modal-info-box and toggles success-box / warning-box classes.
+ */
+function _setHealthBoxState(el, state) {
+    const box = el.closest(".modal-info-box");
+    if (!box) return;
+
+    box.classList.remove("success-box", "warning-box", "error-box");
+
+    if (state === "green") {
+        box.classList.add("success-box");
+    } else if (state === "yellow") {
+        box.classList.add("warning-box");
+    }
+    // grey = no extra class (default neutral style)
+}
+
+window.fetchSystemHealth = fetchSystemHealth;
