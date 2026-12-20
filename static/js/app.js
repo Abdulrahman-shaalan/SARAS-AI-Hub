@@ -324,6 +324,105 @@ function updateLastCommand(command) {
    Camera UI
    ========================================================= */
 
+
+/* =========================================================
+   Live Metrics (real FPS, latency and resolution)
+   ========================================================= */
+
+const liveMetrics = {
+    running: false,
+    frameCount: 0,
+    windowStart: 0,
+    rafId: null,
+    usesVideoFrameCallback: false,
+    latencySamples: []
+};
+
+function setMetricText(ids, text) {
+    ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    });
+}
+
+function resetLiveMetricsDisplay() {
+    setMetricText(["fpsTop", "fpsBox", "fpsStat", "latencyValue", "resolutionTop", "resolutionBox"], "—");
+}
+
+function countVideoFrame() {
+    if (!liveMetrics.running) return;
+
+    const video = document.getElementById("cameraVideo");
+    liveMetrics.frameCount += 1;
+
+    const now = performance.now();
+    const elapsed = now - liveMetrics.windowStart;
+
+    if (elapsed >= 1000) {
+        const fps = Math.round((liveMetrics.frameCount * 1000) / elapsed);
+        setMetricText(["fpsTop", "fpsBox", "fpsStat"], String(fps));
+        liveMetrics.frameCount = 0;
+        liveMetrics.windowStart = now;
+
+        if (video && video.videoWidth && video.videoHeight) {
+            setMetricText(["resolutionTop", "resolutionBox"], `${video.videoWidth}×${video.videoHeight}`);
+        }
+    }
+
+    scheduleNextFrameCount();
+}
+
+function scheduleNextFrameCount() {
+    const video = document.getElementById("cameraVideo");
+
+    if (video && typeof video.requestVideoFrameCallback === "function") {
+        liveMetrics.usesVideoFrameCallback = true;
+        liveMetrics.rafId = video.requestVideoFrameCallback(() => countVideoFrame());
+    } else {
+        liveMetrics.usesVideoFrameCallback = false;
+        liveMetrics.rafId = requestAnimationFrame(() => countVideoFrame());
+    }
+}
+
+function startLiveMetrics() {
+    if (liveMetrics.running) return;
+
+    liveMetrics.running = true;
+    liveMetrics.frameCount = 0;
+    liveMetrics.windowStart = performance.now();
+    liveMetrics.latencySamples = [];
+    scheduleNextFrameCount();
+}
+
+function stopLiveMetrics() {
+    liveMetrics.running = false;
+
+    if (liveMetrics.rafId !== null) {
+        const video = document.getElementById("cameraVideo");
+        if (liveMetrics.usesVideoFrameCallback && video && typeof video.cancelVideoFrameCallback === "function") {
+            video.cancelVideoFrameCallback(liveMetrics.rafId);
+        } else {
+            cancelAnimationFrame(liveMetrics.rafId);
+        }
+        liveMetrics.rafId = null;
+    }
+
+    liveMetrics.latencySamples = [];
+    resetLiveMetricsDisplay();
+}
+
+function recordAnalysisLatency(milliseconds) {
+    if (!Number.isFinite(milliseconds)) return;
+
+    liveMetrics.latencySamples.push(milliseconds);
+    if (liveMetrics.latencySamples.length > 5) {
+        liveMetrics.latencySamples.shift();
+    }
+
+    const avg = liveMetrics.latencySamples.reduce((sum, v) => sum + v, 0) / liveMetrics.latencySamples.length;
+    setMetricText(["latencyValue"], `${Math.round(avg)} ms`);
+}
+
 function markCameraAsStarted() {
     const cameraWrap = document.getElementById("cameraWrap");
     const cameraPlaceholder = document.getElementById("cameraPlaceholder");
@@ -337,6 +436,8 @@ function markCameraAsStarted() {
     if (cameraPlaceholder) {
         cameraPlaceholder.style.display = "none";
     }
+
+    startLiveMetrics();
 }
 
 function markCameraAsStopped() {
@@ -356,6 +457,7 @@ function markCameraAsStopped() {
     lastDetections = [];
     updateObjectsCount(0);
     clearLiveBoxesOverlay();
+    stopLiveMetrics();
 
     const summaryBadge = document.getElementById("summaryBadge");
 
@@ -1066,98 +1168,13 @@ function updateDigitalTwinFromDetections(detections = [], payload = {}) {
 }
 
 function getDefaultTwinObjects(identity) {
-    return [
-        {
-            id: "person_1",
-            label: "person",
-            displayLabel: "Person",
-            mapX: 440,
-            mapY: 165,
-            confidence: 0.79,
-            radius: 18,
-            identity,
-            lastSeen: new Date().toLocaleTimeString()
-        },
-        {
-            id: "chair_1",
-            label: "chair",
-            displayLabel: "Chair",
-            mapX: 220,
-            mapY: 100,
-            confidence: 0.72,
-            radius: 13,
-            identity: null,
-            lastSeen: new Date().toLocaleTimeString()
-        },
-        {
-            id: "desk_1",
-            label: "desk",
-            displayLabel: "Desk",
-            mapX: 290,
-            mapY: 210,
-            confidence: 0.82,
-            radius: 13,
-            identity: null,
-            lastSeen: new Date().toLocaleTimeString()
-        },
-        {
-            id: "door_1",
-            label: "door",
-            displayLabel: "Door",
-            mapX: 150,
-            mapY: 270,
-            confidence: 0.8,
-            radius: 12,
-            identity: null,
-            lastSeen: new Date().toLocaleTimeString()
-        }
-    ];
+    // No detections means an empty map: SARAS only shows what the camera really sees.
+    return [];
 }
 
 function addMissingRoomReferenceObjects() {
-    const labels = digitalTwinObjects.map((obj) => obj.label);
-
-    if (!labels.some((label) => label.includes("chair"))) {
-        digitalTwinObjects.push({
-            id: "chair_reference",
-            label: "chair",
-            displayLabel: "Chair",
-            mapX: 190,
-            mapY: 105,
-            confidence: 0.7,
-            radius: 13,
-            identity: null,
-            lastSeen: new Date().toLocaleTimeString()
-        });
-    }
-
-    if (!labels.some((label) => label.includes("desk") || label.includes("table"))) {
-        digitalTwinObjects.push({
-            id: "desk_reference",
-            label: "desk",
-            displayLabel: "Desk",
-            mapX: 300,
-            mapY: 220,
-            confidence: 0.7,
-            radius: 13,
-            identity: null,
-            lastSeen: new Date().toLocaleTimeString()
-        });
-    }
-
-    if (!labels.some((label) => label.includes("door"))) {
-        digitalTwinObjects.push({
-            id: "door_reference",
-            label: "door",
-            displayLabel: "Door",
-            mapX: 140,
-            mapY: 270,
-            confidence: 0.7,
-            radius: 12,
-            identity: null,
-            lastSeen: new Date().toLocaleTimeString()
-        });
-    }
+    // Previously added placeholder chair/desk/door objects. Kept as a no-op so
+    // older callers keep working, but the map now shows real detections only.
 }
 
 function normalizeTwinLabel(label) {
@@ -2531,9 +2548,13 @@ async function runLiveBoxScan() {
         cameraRequestBusy = true;
         liveBoxesIsScanning = true;
 
+        const scanStartedAt = performance.now();
+
         await uploadCurrentFrame();
 
         const data = await sendCommandToBackend("what do you see");
+
+        recordAnalysisLatency(performance.now() - scanStartedAt);
 
         handleBackendPayload(data);
 
