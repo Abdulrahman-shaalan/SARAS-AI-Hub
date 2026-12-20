@@ -1,12 +1,36 @@
+<div align="center">
+
 # SARAS AI Hub
 
-**SARAS** (Vision · Memory · Intelligence) is a web-based AI monitoring control center that runs on your own machine. It watches a live camera feed, detects and tracks objects, recognizes registered people, controls access by identity, and lets you talk to the system through a local AI assistant. Everything runs locally, so no camera frames or face data leave the computer.
+**Vision · Memory · Intelligence**
+
+A local, privacy-first AI control center: live object detection, face identity with blink liveness, role-based access, a 2D digital twin and an on-device AI assistant.
+
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-backend-000000?logo=flask&logoColor=white)
+![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-00FFFF)
+![OpenCV](https://img.shields.io/badge/OpenCV-vision-5C3EE8?logo=opencv&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-local%20LLM-black)
+
+</div>
+
+![SARAS dashboard: live detection, digital twin and AI chat](docs/screenshots/dashboard.png)
+
+**SARAS** runs on your own machine. It watches a live camera feed, detects and tracks objects, recognizes registered people, controls access by identity, and lets you talk to the system through a local AI assistant. Camera frames and face data never leave the computer.
 
 It is a general-purpose platform. The same core (vision + identity + assistant + digital twin) can be adapted to a specific deployment such as a lab, an office entrance, a workshop or a robot.
 
 > Graduation project by **Abdulrahman Shaalan**, built solo.
 
-![SARAS dashboard](docs/screenshots/dashboard.png)
+## Contents
+
+- [Features](#features)
+- [Architecture](#architecture)
+- [Getting started](#getting-started)
+- [How the blink liveness check works](#how-the-blink-liveness-check-works)
+- [Main API endpoints](#main-api-endpoints)
+- [Privacy & security](#privacy--security)
+- [Roadmap](#roadmap)
 
 ---
 
@@ -23,6 +47,32 @@ It is a general-purpose platform. The same core (vision + identity + assistant +
 | **AI assistant** | A chat and voice assistant that answers questions about the scene. It uses a **local LLM through Ollama** by default, with OpenRouter as an optional cloud fallback. |
 | **Robot Briefing** | A one-line live status summary: system, camera, identity, boxes and chat. |
 | **Scene memory** | Snapshots, scene comparison (what appeared, disappeared or moved) and a focus/tracking mode for one object. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        L[Login page<br/>face · PIN · user ID]
+        D[Dashboard<br/>live boxes · twin · chat]
+    end
+    subgraph Flask["Flask server (saras_app.py)"]
+        A[Access control<br/>sessions & roles]
+        V[SarasVision<br/>YOLOv8 + filtering]
+        F[SarasFaceIdentity<br/>face_recognition]
+        LV[Liveness<br/>EAR blink check]
+        B[SarasBrain<br/>focus · memory]
+        AI[AI assistant]
+    end
+    O[(Ollama<br/>local LLM)]
+    DB[(Face DB<br/>local only)]
+
+    L -- frame burst --> LV --> F --> A
+    D -- camera frames --> V --> B
+    D -- chat --> AI --> O
+    F --- DB
+    A --> D
+```
 
 ## Tech stack
 
@@ -107,6 +157,8 @@ Open **http://127.0.0.1:5001**.
 
 ## How the blink liveness check works
 
+<p align="center"><img src="docs/screenshots/login.png" alt="SARAS login page" width="480"></p>
+
 1. The login page captures about 24 small frames over ~3 seconds and sends them in one request to `/login_face_live`.
 2. For each frame, the server measures the **Eye Aspect Ratio**: `EAR = (|p2−p6| + |p3−p5|) / (2·|p1−p4|)` for each eye, using the 68-point landmarks.
 3. Thresholds are relative to the person's own open-eye EAR. A blink is *open → closed (< 75 %) → open*.
@@ -114,6 +166,20 @@ Open **http://127.0.0.1:5001**.
 5. The single-frame endpoint `/login_recognize` can no longer start a new session. It only refreshes a session that already belongs to the same person.
 
 **Limits:** blink detection stops printed photos and still images. A replayed video of the real person blinking, or a 3D mask, can still pass. Stronger options are depth cameras or challenge-response (e.g. "turn your head left").
+
+## Main API endpoints
+
+| Endpoint | Method | Purpose | Access |
+|---|---|---|---|
+| `/login_face_live` | POST | Face login with blink liveness (frame burst) | public |
+| `/login_pin`, `/login_user_id` | POST | PIN / user ID + password login | public |
+| `/login_demo` | POST | Demo session with `guest` access | public |
+| `/logout` | GET/POST | End the session | any |
+| `/upload_frame` | POST | Send the latest camera frame | any |
+| `/access_status`, `/identity_status` | GET | Current session, identity and system status | any (private fields hidden when logged out) |
+| `/identity/register`, `/identity/delete` | POST | Add / remove a person | `full_control` |
+| `/identity/users`, `/identity/test` | GET / POST | List people / test recognition | `full_control` |
+| `/api/system_health` | GET | Server, camera and model health | any |
 
 ## Privacy & security
 
