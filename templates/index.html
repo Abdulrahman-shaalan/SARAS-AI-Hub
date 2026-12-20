@@ -7,18 +7,99 @@
     <title>SARAS AI HUB</title>
 
     <link rel="manifest" href="/manifest.json" />
-    <link rel="stylesheet" href="/static/css/style.css?v=css_settings_only_3" />
+    <link rel="stylesheet" href="/static/css/style.css?v=robot_briefing_1" />
 </head>
 
 <body>
-    <div class="app-shell">
+    <div class="app-shell-with-sidebar">
+        <!-- Sidebar -->
+        <aside class="saras-sidebar" id="sarasSidebar">
+            <div class="sidebar-header">
+                <button class="sidebar-toggle" onclick="toggleSidebar()" type="button" title="Toggle Sidebar">
+                    <span class="toggle-icon">≡</span>
+                </button>
+            </div>
+            <nav class="sidebar-nav">
+                <button class="sidebar-nav-item active" onclick="scrollToSection('top')" type="button" title="Dashboard">
+                    <span class="sidebar-icon">📊</span>
+                    <span class="sidebar-label">Dashboard</span>
+                </button>
+                <button class="sidebar-nav-item" onclick="scrollToSection('liveVisionSection')" type="button" title="Live Vision">
+                    <span class="sidebar-icon">👁</span>
+                    <span class="sidebar-label">Live Vision</span>
+                </button>
+                <button class="sidebar-nav-item" onclick="openIdentityModal()" type="button" title="Identity">
+                    <span class="sidebar-icon">🪪</span>
+                    <span class="sidebar-label">Identity</span>
+                </button>
+                <button class="sidebar-nav-item" onclick="scrollToSection('aiChatSection')" type="button" title="Chat">
+                    <span class="sidebar-icon">💬</span>
+                    <span class="sidebar-label">Chat</span>
+                </button>
+                <button class="sidebar-nav-item" onclick="scrollToSection('digitalTwinSection')" type="button" title="Digital Twin">
+                    <span class="sidebar-icon">🌐</span>
+                    <span class="sidebar-label">Digital Twin</span>
+                </button>
+                <button class="sidebar-nav-item" onclick="openAppModal('robotTasksModal')" type="button" title="Tasks">
+                    <span class="sidebar-icon">📋</span>
+                    <span class="sidebar-label">Tasks</span>
+                </button>
+                <button class="sidebar-nav-item" onclick="openAlertsCenter()" type="button" title="Alerts">
+                    <span class="sidebar-icon">🔔</span>
+                    <span class="sidebar-label">Alerts</span>
+                </button>
+                <button class="sidebar-nav-item" onclick="openReportsCenter()" type="button" title="Reports">
+                    <span class="sidebar-icon">📈</span>
+                    <span class="sidebar-label">Reports</span>
+                </button>
+                <button class="sidebar-nav-item" type="button" onclick="openAppModal('aboutModal')" title="About SARAS">
+                    <span class="sidebar-icon">ℹ️</span>
+                    <span class="sidebar-label">About</span>
+                </button>
+                <button class="sidebar-nav-item" onclick="openAppModal('settingsModal')" type="button" title="Settings">
+                    <span class="sidebar-icon">⚙️</span>
+                    <span class="sidebar-label">Settings</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="sidebar-footer-status">
+                    <span class="status-dot"></span>
+                    <span class="sidebar-label">Online</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Dashboard Shell -->
+        <div class="app-shell" id="appShell">
         <header class="topbar card">
             <div class="brand">
-                <div class="brand-logo">AI</div>
+                <div class="saras-logo-mark" aria-label="SARAS logo">
+                    <svg class="saras-logo-svg" viewBox="0 0 64 64" role="img" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="sarasBlueGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#3B82F6"></stop>
+                                <stop offset="100%" stop-color="#2563EB"></stop>
+                            </linearGradient>
+                        </defs>
 
-                <div>
+                        <path
+                            d="M57 21C52 11 42 5 30.5 5C20 5 10.5 10.5 6 19.5C10.5 16 16 14.5 22.5 14.5C34.5 14.5 44.5 20 52.5 29C54 27 55.5 24.5 57 21Z"
+                            fill="url(#sarasBlueGradient)">
+                        </path>
+
+                        <path
+                            d="M7 43C12 53 22 59 33.5 59C44 59 53.5 53.5 58 44.5C53.5 48 48 49.5 41.5 49.5C29.5 49.5 19.5 44 11.5 35C10 37 8.5 39.5 7 43Z"
+                            fill="#0B1D3A">
+                        </path>
+
+                        <circle cx="32" cy="32" r="9.5" fill="url(#sarasBlueGradient)"></circle>
+                        <circle cx="32" cy="32" r="4" fill="#FFFFFF" opacity="0.95"></circle>
+                    </svg>
+                </div>
+
+                <div class="brand-copy">
                     <div class="brand-title">SARAS <span>AI HUB</span></div>
-                    <div class="brand-subtitle">VISION • MEMORY • INTELLIGENCE</div>
+                    <div class="brand-subtitle">VISION · MEMORY · INTELLIGENCE</div>
                 </div>
             </div>
 
@@ -50,53 +131,30 @@
 
                 <div class="pill">
                     <small>FPS</small>
-                    <strong id="fpsTop">24</strong>
+                    <strong id="fpsTop">—</strong>
                 </div>
 
                 <div class="pill">
                     <small>Resolution</small>
-                    <strong>960×540</strong>
+                    <strong id="resolutionTop">—</strong>
                 </div>
 
-            
-    <details class="topbar-settings-wrap settings-details">
-    <summary class="topbar-action settings-menu-btn">
-        <span class="topbar-action-icon">⚙</span>
-        <span class="topbar-action-text">Settings</span>
-    </summary>
-
-    <div class="settings-dropdown" id="settingsDropdown">
-        <button class="settings-dropdown-row" onclick="toggleThemeMode()" type="button">
-            <span id="themeToggleIcon">🌙</span>
-            <strong id="themeToggleText">Dark Mode</strong>
-        </button>
-
-        <button class="settings-dropdown-row" onclick="openIdentityModal()" type="button">
-            <span>🪪</span>
-            <strong>Identity Center</strong>
-        </button>
-
-        <button
-            class="settings-dropdown-row user-management-btn"
-            id="userManagementBtn"
-            onclick="openUserManagementPage()"
-            type="button"
-        >
-            <span>👥</span>
-            <strong>User Management</strong>
-        </button>
-
-        <button class="settings-dropdown-row danger-row" onclick="logoutIdentity()" type="button">
-            <span>⏻</span>
-            <strong>Logout</strong>
-        </button>
-    </div>
-</details>
+                <div class="top-header-actions">
+                    <button class="top-icon-action theme-toggle-btn" type="button" onclick="toggleThemeMode()" title="Toggle Dark Mode" id="topThemeBtn">
+                        🌙
+                    </button>
+                    <button class="top-icon-action admin-action-btn" type="button" onclick="openUserManagementPage()" title="Admin / User Management" id="userManagementBtn" style="display: none;">
+                        👥
+                    </button>
+                    <button class="top-icon-action logout-action-btn" type="button" onclick="logoutIdentity()" title="Logout">
+                        ⏻
+                    </button>
+                </div>
         </header>
 
         <main class="main-layout">
             <section class="left-column">
-                <div class="card block vision-block">
+                <div class="card block vision-block" id="liveVisionSection">
                     <div class="block-head compact-head">
                         <div class="block-title">
                             <span class="live-dot"></span>
@@ -106,12 +164,12 @@
                         <div class="mini-meta">
                             <div class="mini-pill">
                                 <small>FPS</small>
-                                <strong id="fpsBox">24</strong>
+                                <strong id="fpsBox">—</strong>
                             </div>
 
                             <div class="mini-pill">
                                 <small>Resolution</small>
-                                <strong>960×540</strong>
+                                <strong id="resolutionBox">—</strong>
                             </div>
                         </div>
                     </div>
@@ -132,7 +190,6 @@
                         <div class="live-badge">LIVE</div>
 
                         <div class="camera-tools">
-                            <button class="tool-btn" onclick="engageVoice()" title="Voice" type="button">🎙</button>
                             <button class="tool-btn" onclick="takeSnapshot()" title="Snapshot" type="button">📷</button>
                             <button class="tool-btn mirror-btn" onclick="toggleCameraMirror()" title="Mirror" type="button" id="mirrorBtn">🪞</button>
                             <button class="tool-btn" onclick="togglePhoneMute()" title="Mute" type="button">🔇</button>
@@ -144,12 +201,12 @@
                     <div class="compact-stats-grid">
                         <div class="compact-stat">
                             <span>Latency</span>
-                            <strong id="latencyValue">28 ms</strong>
+                            <strong id="latencyValue">—</strong>
                         </div>
 
                         <div class="compact-stat">
                             <span>FPS</span>
-                            <strong id="fpsStat">24</strong>
+                            <strong id="fpsStat">—</strong>
                         </div>
 
                         <div class="compact-stat">
@@ -169,7 +226,7 @@
                     </div>
                 </div>
 
-                <div class="card block twin-block">
+                <div class="card block twin-block" id="digitalTwinSection">
                     <div class="summary-head">
                         <div class="section-title">🌐 2D DIGITAL TWIN / MAP</div>
 
@@ -184,10 +241,9 @@
                     <div class="twin-layout">
                         <div class="twin-legend">
                             <div class="legend-title">OBJECTS</div>
-                            <div class="legend-item"><span class="legend-dot person-dot"></span> Person</div>
-                            <div class="legend-item"><span class="legend-dot chair-dot"></span> Chair</div>
-                            <div class="legend-item"><span class="legend-dot desk-dot"></span> Desk</div>
-                            <div class="legend-item"><span class="legend-dot door-dot"></span> Door</div>
+                            <div id="twinLegendList">
+                                <div class="legend-item legend-empty">No objects detected</div>
+                            </div>
                         </div>
 
                         <div class="twin-map-shell">
@@ -258,7 +314,7 @@
             </section>
 
             <section class="right-column">
-                <div class="card block actions-block compact-actions-block">
+                <div class="card block actions-block compact-actions-block" id="quickActionsSection">
     <div class="actions-header-row">
         <div class="section-title">⚡ Quick Actions</div>
 
@@ -288,7 +344,7 @@
             <strong>Describe</strong>
         </button>
 
-        <button class="compact-action-btn read-action" onclick="readText()" type="button">
+        <button class="compact-action-btn read-action utility-hidden-action" onclick="readText()" type="button">
             <span class="compact-action-icon">🅣</span>
             <strong>Read Text</strong>
         </button>
@@ -296,16 +352,6 @@
         <button class="compact-action-btn snap-action" onclick="takeSnapshot()" type="button">
             <span class="compact-action-icon">📸</span>
             <strong>Snapshot</strong>
-        </button>
-    </div>
-
-    <div class="secondary-actions-row">
-        <button class="secondary-action-btn" onclick="openIdentityModal()" type="button">
-            🪪 Identity Details
-        </button>
-
-        <button class="secondary-action-btn demo-secondary-btn" onclick="startDemoMode()" type="button">
-            🚀 Demo Mode
         </button>
     </div>
 
@@ -319,7 +365,8 @@
     </button>
 </div>
 
-              <div class="card block tabbed-panel">
+
+              <div class="card block tabbed-panel" id="aiChatSection">
     <div class="panel-tabs">
         <button class="panel-tab active" onclick="switchPanelTab('chat')" type="button">
             💬 Chat
@@ -333,6 +380,12 @@
             <button class="clear-btn" onclick="clearChatWindow()" type="button">
                 Clear Chat
             </button>
+        </div>
+
+        <div class="chat-briefing-strip">
+            <span class="chat-briefing-dot"></span>
+            <strong>Robot Briefing:</strong>
+            <span id="robotBriefingText">SARAS online · Camera off · Identity pending · Chat ready</span>
         </div>
 
         <div class="chat-panel" id="chatMessages">
@@ -351,6 +404,10 @@
                 placeholder="Ask SARAS AI anything..."
                 onkeypress="handleTextEnter(event)"
             />
+
+            <button id="voiceInputBtn" class="chat-icon-btn voice-chat-btn" type="button" onclick="engageVoice()" title="Voice input">
+                🎤
+            </button>
 
             <button class="chat-send-btn" onclick="sendTextMessage()" type="button">➤</button>
         </div>
@@ -469,6 +526,7 @@
             </section>
         </main>
     </div>
+    </div> <!-- Close app-shell-with-sidebar -->
 <div class="modal-overlay" id="identityModalOverlay" onclick="closeIdentityModal(event)">
     <div class="modal-card identity-modal-card" onclick="event.stopPropagation()">
         <div class="modal-header">
@@ -735,6 +793,66 @@
                     <span>👥 User Management</span>
                     <strong>Admin</strong>
                 </button>
+
+                <button class="settings-row" onclick="openSarasSelfTest()" type="button">
+                    <span>🩺 Run SARAS Self-Test</span>
+                    <strong>Run</strong>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay app-modal-overlay" id="aboutModal" onclick="closeAppModal('aboutModal', event)">
+    <div class="modal-card large-modal-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>ℹ️ About SARAS AI Hub</h2>
+                <p>Smart Autonomous Robotic AI System</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('aboutModal')" type="button">×</button>
+        </div>
+
+        <div class="modal-body about-saras-body">
+            <p class="about-description">
+                SARAS AI Hub is an intelligent web-based robot brain dashboard that combines live computer vision, face identity recognition, AI chat, voice interaction, snapshots, privacy mode, and a 2D digital twin map in one unified interface.
+            </p>
+
+            <div class="about-grid">
+                <div class="about-card">
+                    <h3>System Info</h3>
+                    <ul class="about-list">
+                        <li><strong>System Type:</strong> Web-based Robot Brain Dashboard</li>
+                        <li><strong>Current Version:</strong> 1.0 Stable</li>
+                    </ul>
+                </div>
+
+                <div class="about-card">
+                    <h3>Project Team</h3>
+                    <ul class="about-list">
+                        <li>Abdulrahman Shaalan</li>
+                        <li>Omar Ibrahim</li>
+                        <li>Mohammed Banafa</li>
+                        <li>Alaa Hassan</li>
+                        <li>Ibrahim Ahmed</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="about-features">
+                <h3>Core Features</h3>
+                <div class="feature-tags">
+                    <span>Live Vision Camera</span>
+                    <span>Face Identity Recognition</span>
+                    <span>AI Chat Assistant</span>
+                    <span>Voice Input and Voice Reply</span>
+                    <span>Snapshot Capture</span>
+                    <span>2D Digital Twin / Map</span>
+                    <span>Privacy Mode</span>
+                    <span>Identity Center</span>
+                    <span>Light / Dark Mode</span>
+                    <span>Demo Mode</span>
+                </div>
             </div>
         </div>
     </div>
@@ -935,79 +1053,1031 @@
         </div>
     </div>
 </div>
+
+<!-- Robot Task Management Modal -->
+<div class="modal-overlay app-modal-overlay" id="robotTasksModal" onclick="closeAppModal('robotTasksModal', event)">
+    <div class="modal-card robot-tasks-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>Robot Task Management</h2>
+                <p>Monitor and orchestrate autonomous operations.</p>
+                <div style="margin-top: 8px; font-size: 13px; font-weight: 600; color: #d97706; background: rgba(245, 158, 11, 0.1); display: inline-block; padding: 4px 10px; border-radius: 6px;">
+                    Mode: Hybrid — SARAS actions are triggered when available.
+                </div>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('robotTasksModal')" type="button" title="Close">×</button>
+        </div>
+        <div class="modal-body">
+            <!-- Task Presets -->
+            <div class="tasks-preset-section">
+                <div id="robotTaskWarning" style="display: none; background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; font-weight: 600;"></div>
+                <h3>Quick Actions</h3>
+                <div class="tasks-grid">
+                    <button class="task-preset-btn" onclick="addRobotTask('Scan Room')">Scan Room</button>
+                    <button class="task-preset-btn" onclick="addRobotTask('Verify Current Person')">Verify Person</button>
+                    <button class="task-preset-btn" onclick="addRobotTask('Read Visible Text')">Read Text</button>
+                    <button class="task-preset-btn" onclick="addRobotTask('Capture Snapshot')">Snapshot</button>
+                    <button class="task-preset-btn" onclick="addRobotTask('Describe Scene')">Describe Scene</button>
+                    <button class="task-preset-btn" onclick="addRobotTask('Security Check')">Security Check</button>
+                </div>
+            </div>
+
+            <!-- Current Tasks List -->
+            <div class="tasks-list-section">
+                <div class="tasks-list-header">
+                    <h3>Current Tasks</h3>
+                    <button class="task-clear-btn" onclick="clearCompletedTasks()">Clear Completed</button>
+                </div>
+                <div class="tasks-container" id="robotTasksContainer">
+                    <div class="empty-tasks-state">No active tasks. Select a quick action above to start.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Smart Alerts Center Modal -->
+<div class="modal-overlay app-modal-overlay" id="alertsCenterModal" onclick="closeAppModal('alertsCenterModal', event)">
+    <div class="modal-card alerts-center-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>🔔 Smart Alerts Center</h2>
+                <p>Monitor important SARAS events and warnings.</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('alertsCenterModal')" type="button" title="Close">×</button>
+        </div>
+        <div class="modal-body">
+            <!-- Summary Cards -->
+            <div class="alerts-summary-row">
+                <div class="alert-summary-card summary-total">
+                    <span class="alert-summary-count" id="alertCountTotal">0</span>
+                    <span class="alert-summary-label">Total</span>
+                </div>
+                <div class="alert-summary-card summary-critical">
+                    <span class="alert-summary-count" id="alertCountCritical">0</span>
+                    <span class="alert-summary-label">Critical</span>
+                </div>
+                <div class="alert-summary-card summary-warning">
+                    <span class="alert-summary-count" id="alertCountWarning">0</span>
+                    <span class="alert-summary-label">Warnings</span>
+                </div>
+                <div class="alert-summary-card summary-info">
+                    <span class="alert-summary-count" id="alertCountInfo">0</span>
+                    <span class="alert-summary-label">Info</span>
+                </div>
+                <div class="alert-summary-card summary-success">
+                    <span class="alert-summary-count" id="alertCountSuccess">0</span>
+                    <span class="alert-summary-label">Success</span>
+                </div>
+            </div>
+
+            <!-- Filter Badges -->
+            <div class="alerts-filter-row">
+                <button class="alert-filter-badge active" onclick="filterSarasAlerts('all')" data-filter="all">All</button>
+                <button class="alert-filter-badge" onclick="filterSarasAlerts('critical')" data-filter="critical">Critical</button>
+                <button class="alert-filter-badge" onclick="filterSarasAlerts('warning')" data-filter="warning">Warning</button>
+                <button class="alert-filter-badge" onclick="filterSarasAlerts('info')" data-filter="info">Info</button>
+                <button class="alert-filter-badge" onclick="filterSarasAlerts('success')" data-filter="success">Success</button>
+            </div>
+
+            <!-- Alert List -->
+            <div class="alerts-list-container" id="alertsList">
+                <div class="alerts-empty-state">No alerts yet. SARAS will show important events here.</div>
+            </div>
+        </div>
+        <div class="modal-footer alerts-footer">
+            <button class="alerts-footer-btn btn-test" onclick="addTestAlert()" type="button">➕ Add Test Alert</button>
+            <button class="alerts-footer-btn btn-clear" onclick="clearSarasAlerts()" type="button">🗑️ Clear Alerts</button>
+            <button class="alerts-footer-btn btn-close" onclick="closeAppModal('alertsCenterModal')" type="button">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Reports Center Modal -->
+<div class="modal-overlay app-modal-overlay" id="reportsCenterModal" onclick="closeAppModal('reportsCenterModal', event)">
+    <div class="modal-card reports-center-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>📈 Reports Center</h2>
+                <p>Review SARAS session activity and system status.</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('reportsCenterModal')" type="button" title="Close">×</button>
+        </div>
+        <div class="modal-body">
+            <!-- Summary Cards -->
+            <div class="report-summary-row">
+                <div class="report-summary-card rpt-session">
+                    <span class="report-card-icon">⏱</span>
+                    <span class="report-card-value" id="rptSessionTime">—</span>
+                    <span class="report-card-label">Session Time</span>
+                </div>
+                <div class="report-summary-card rpt-camera">
+                    <span class="report-card-icon">📷</span>
+                    <span class="report-card-value" id="rptCameraStatus">—</span>
+                    <span class="report-card-label">Camera</span>
+                </div>
+                <div class="report-summary-card rpt-tasks">
+                    <span class="report-card-icon">✅</span>
+                    <span class="report-card-value" id="rptCompletedTasks">0</span>
+                    <span class="report-card-label">Tasks Done</span>
+                </div>
+                <div class="report-summary-card rpt-alerts">
+                    <span class="report-card-icon">🔔</span>
+                    <span class="report-card-value" id="rptAlertsCount">0</span>
+                    <span class="report-card-label">Alerts</span>
+                </div>
+            </div>
+
+            <!-- Current Identity Section -->
+            <div class="report-section">
+                <h3 class="report-section-title">Current Identity</h3>
+                <div class="report-identity-grid">
+                    <div class="report-identity-item"><span class="rig-label">Name</span><span class="rig-value" id="rptIdentityName">—</span></div>
+                    <div class="report-identity-item"><span class="rig-label">Access</span><span class="rig-value" id="rptIdentityAccess">—</span></div>
+                    <div class="report-identity-item"><span class="rig-label">Known</span><span class="rig-value" id="rptIdentityKnown">—</span></div>
+                    <div class="report-identity-item"><span class="rig-label">Confidence</span><span class="rig-value" id="rptIdentityConfidence">—</span></div>
+                </div>
+            </div>
+
+            <!-- Activity Summary -->
+            <div class="report-section">
+                <h3 class="report-section-title">Activity Summary</h3>
+                <div class="report-activity-grid">
+                    <div class="report-activity-card">
+                        <span class="rac-label">Last Robot Task</span>
+                        <span class="rac-value" id="rptLastTask">None</span>
+                    </div>
+                    <div class="report-activity-card">
+                        <span class="rac-label">Last Alert</span>
+                        <span class="rac-value" id="rptLastAlert">None</span>
+                    </div>
+                    <div class="report-activity-card">
+                        <span class="rac-label">Failed Tasks</span>
+                        <span class="rac-value" id="rptFailedTasks">0</span>
+                    </div>
+                    <div class="report-activity-card">
+                        <span class="rac-label">Critical Alerts</span>
+                        <span class="rac-value" id="rptCriticalAlerts">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Report Text Preview -->
+            <div class="report-section">
+                <h3 class="report-section-title">Report Preview</h3>
+                <pre class="report-text-preview" id="rptTextPreview">Generating report...</pre>
+            </div>
+        </div>
+        <div class="modal-footer reports-footer">
+            <button class="reports-footer-btn btn-refresh" onclick="renderReportsCenter()" type="button">🔄 Refresh Report</button>
+            <button class="reports-footer-btn btn-copy" onclick="copySarasReport()" type="button">📋 Copy Report</button>
+            <button class="reports-footer-btn btn-close" onclick="closeAppModal('reportsCenterModal')" type="button">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- SARAS Self-Test Modal -->
+<div class="modal-overlay app-modal-overlay" id="sarasSelfTestModal" onclick="closeAppModal('sarasSelfTestModal', event)">
+    <div class="modal-card selftest-card" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>🩺 SARAS Self-Test</h2>
+                <p>Check the readiness of SARAS AI Hub components.</p>
+            </div>
+            <button class="modal-close-btn" onclick="closeAppModal('sarasSelfTestModal')" type="button" title="Close">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="selftest-score-card" id="selftestScoreCard">
+                <span class="selftest-score-value" id="selftestScoreValue">— / —</span>
+                <span class="selftest-score-label">systems ready</span>
+            </div>
+            <div class="selftest-results" id="selftestResults">
+                <div class="selftest-empty">Click "Run Test" to check all systems.</div>
+            </div>
+        </div>
+        <div class="modal-footer selftest-footer">
+            <button class="selftest-footer-btn btn-run" onclick="runSarasSelfTest()" type="button">▶ Run Test</button>
+            <button class="selftest-footer-btn btn-copy" onclick="copySarasSelfTestResults()" type="button">📋 Copy Results</button>
+            <button class="selftest-footer-btn btn-close" onclick="closeAppModal('sarasSelfTestModal')" type="button">Close</button>
+        </div>
+    </div>
+</div>
+
 <script>
-    window.toggleSettingsMenu = function (event = null) {
-        if (event && typeof event.stopPropagation === "function") {
-            event.stopPropagation();
-        }
+function toggleSidebar() {
+    const shell = document.querySelector('.app-shell-with-sidebar');
+    if (!shell) return;
+    shell.classList.toggle('sidebar-expanded');
+}
 
-        const menu = document.getElementById("settingsDropdown");
+// Robot Task Management Simulation Logic
+let robotTasks = [];
+let taskIdCounter = 1000;
 
-        if (!menu) {
-            console.error("settingsDropdown was not found in index.html");
-            return;
-        }
+function isSarasCameraActive() {
+    const video = document.querySelector('video');
+    if (video && video.srcObject && video.srcObject.active) return true;
 
-        menu.classList.toggle("active");
-    };
+    const bodyText = document.body.innerText.toLowerCase();
+    if (
+        bodyText.includes('camera active') ||
+        bodyText.includes('live vision active') ||
+        bodyText.includes('camera started')
+    ) {
+        return true;
+    }
 
-    window.closeSettingsMenu = function () {
-        const menu = document.getElementById("settingsDropdown");
+    return false;
+}
 
-        if (menu) {
-            menu.classList.remove("active");
-        }
-    };
+function clickButtonByText(label) {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const normalizedLabel = label.toLowerCase();
 
-    document.addEventListener("click", function (event) {
-        const wrapper = document.querySelector(".topbar-settings-wrap");
-
-        if (!wrapper) {
-            return;
-        }
-
-        if (!wrapper.contains(event.target)) {
-            window.closeSettingsMenu();
-        }
+    const btn = buttons.find(button => {
+        const text = (button.innerText || button.textContent || '').trim().toLowerCase();
+        return text.includes(normalizedLabel);
     });
-</script>
-<script>
-    window.toggleSettingsMenu = function (event = null) {
-        if (event && typeof event.stopPropagation === "function") {
-            event.stopPropagation();
+
+    if (btn) {
+        btn.click();
+        return true;
+    }
+
+    return false;
+}
+
+function getCurrentIdentitySnapshot() {
+    const bodyText = document.body.innerText;
+    const lower = bodyText.toLowerCase();
+
+    const nameMatch = bodyText.match(/Name\s+([A-Za-z0-9 _-]+)/i);
+    const accessMatch = bodyText.match(/Access\s+([A-Za-z0-9 _-]+)/i);
+    const knownMatch = bodyText.match(/Known\s+(Yes|No)/i);
+    const confidenceMatch = bodyText.match(/Confidence\s+([0-9.]+)/i);
+
+    return {
+        name: nameMatch ? nameMatch[1].trim() : (lower.includes('unknown') ? 'Unknown' : 'Not available'),
+        access: accessMatch ? accessMatch[1].trim() : (lower.includes('limited') ? 'limited' : 'Not available'),
+        known: knownMatch ? knownMatch[1].trim() : 'Not available',
+        confidence: confidenceMatch ? confidenceMatch[1].trim() : 'Not available'
+    };
+}
+
+function getDashboardSecuritySnapshot() {
+    const identity = getCurrentIdentitySnapshot();
+    const bodyText = document.body.innerText.toLowerCase();
+
+    return {
+        cameraActive: isSarasCameraActive(),
+        identity,
+        privacyOn: bodyText.includes('privacy on') || bodyText.includes('privacy: on'),
+        liveBoxesOn: bodyText.includes('live boxes') && bodyText.includes('on')
+    };
+}
+
+const VISION_TASKS = [
+    'Scan Room',
+    'Verify Current Person',
+    'Read Visible Text',
+    'Capture Snapshot',
+    'Describe Scene',
+    'Security Check'
+];
+
+function addRobotTask(taskName) {
+    const warningDiv = document.getElementById('robotTaskWarning');
+    if (warningDiv) warningDiv.style.display = 'none';
+
+    if (VISION_TASKS.includes(taskName) && !isSarasCameraActive()) {
+        if (warningDiv) {
+            warningDiv.innerText = 'Camera is off. Start the camera before running this task.';
+            warningDiv.style.display = 'block';
+            setTimeout(() => { warningDiv.style.display = 'none'; }, 4000);
+        }
+        if (typeof addSarasAlert === 'function') {
+            addSarasAlert('warning', 'Task blocked — Camera is off', 'Start the camera before running "' + taskName + '".', 'Robot Task Management');
+        }
+        return;
+    }
+
+    const taskId = `TSK-${taskIdCounter++}`;
+    const newTask = {
+        id: taskId,
+        name: taskName,
+        status: 'Pending',
+        progress: 0,
+        timerId: null,
+        details: `Task '${taskName}' initialized and awaiting execution.`
+    };
+    
+    robotTasks.unshift(newTask); // Add to top
+    renderRobotTasks();
+    
+    // Hybrid execution progression
+    setTimeout(() => {
+        if (newTask.status === 'Cancelled') return;
+        newTask.status = 'Running';
+        newTask.details = `Triggering SARAS hybrid action for '${taskName}'...`;
+        renderRobotTasks();
+        
+        let progress = 0;
+        let actionSucceeded = false;
+        let actionResult = '';
+        
+        // Execute real action based on task
+        if (taskName === 'Scan Room') {
+            actionSucceeded = clickButtonByText('Analyze');
+            actionResult = actionSucceeded ? "Room scan completed using SARAS live analysis." : "Task failed because the linked SARAS action was not found.";
+        } else if (taskName === 'Read Visible Text') {
+            actionSucceeded = clickButtonByText('Read Text');
+            actionResult = actionSucceeded ? "Text reading task completed using SARAS read text action." : "Task failed because the linked SARAS action was not found.";
+        } else if (taskName === 'Capture Snapshot') {
+            actionSucceeded = clickButtonByText('Snapshot');
+            actionResult = actionSucceeded ? "Snapshot captured using SARAS snapshot action." : "Task failed because the linked SARAS action was not found.";
+        } else if (taskName === 'Describe Scene') {
+            actionSucceeded = clickButtonByText('Describe');
+            actionResult = actionSucceeded ? "Scene description completed using SARAS describe action." : "Task failed because the linked SARAS action was not found.";
+        } else if (taskName === 'Verify Current Person') {
+            const identity = getCurrentIdentitySnapshot();
+            actionSucceeded = true;
+            if (identity.known && identity.known.toLowerCase() === 'yes') {
+                actionResult = `Identity verification completed. Name: ${identity.name}, Access: ${identity.access}, Confidence: ${identity.confidence}.`;
+            } else {
+                actionResult = "Identity verification completed. Current person is unknown or limited.";
+            }
+        } else if (taskName === 'Security Check') {
+            const security = getDashboardSecuritySnapshot();
+            actionSucceeded = true;
+            if (security.identity.known && security.identity.known.toLowerCase() === 'yes' && security.identity.access.toLowerCase().includes('full')) {
+                actionResult = "Security check completed. Known user detected with full control access.";
+            } else {
+                actionResult = "Security check completed. Limited or unknown identity detected. Privacy mode should remain active.";
+            }
         }
 
-        const menu = document.getElementById("settingsDropdown");
+        newTask.timerId = setInterval(() => {
+            if (newTask.status === 'Cancelled') {
+                clearInterval(newTask.timerId);
+                return;
+            }
+            progress += Math.floor(Math.random() * 30) + 20;
+            if (progress >= 100) {
+                progress = 100;
+                newTask.status = actionSucceeded ? 'Completed' : 'Failed';
+                newTask.details = actionResult;
+                clearInterval(newTask.timerId);
+                // --- Smart Alerts integration ---
+                if (typeof addSarasAlert === 'function') {
+                    if (actionSucceeded) {
+                        addSarasAlert('success', 'Task completed', taskName + ' completed successfully.', 'Robot Task Management');
+                    } else {
+                        addSarasAlert('critical', 'Task failed', actionResult, 'Robot Task Management');
+                    }
+                    // Extra alert for Security Check
+                    if (taskName === 'Security Check' && actionSucceeded) {
+                        if (actionResult.toLowerCase().includes('limited') || actionResult.toLowerCase().includes('unknown')) {
+                            addSarasAlert('warning', 'Limited identity detected', 'Security check found limited or unknown identity.', 'Security Check');
+                        } else if (actionResult.toLowerCase().includes('full')) {
+                            addSarasAlert('success', 'Security check passed', 'Known user verified with full control access.', 'Security Check');
+                        }
+                    }
+                }
+            }
+            newTask.progress = progress;
+            renderRobotTasks();
+        }, 600);
+    }, 1000);
+}
 
-        if (!menu) {
-            console.error("settingsDropdown was not found in index.html");
+function cancelRobotTask(taskId) {
+    const task = robotTasks.find(t => t.id === taskId);
+    if (task && (task.status === 'Running' || task.status === 'Pending')) {
+        task.status = 'Cancelled';
+        task.details = `Task cancelled by user.`;
+        if (task.timerId) clearInterval(task.timerId);
+        renderRobotTasks();
+    }
+}
+
+function clearCompletedTasks() {
+    robotTasks = robotTasks.filter(t => t.status === 'Running' || t.status === 'Pending');
+    renderRobotTasks();
+}
+
+function toggleTaskDetails(taskId) {
+    const detailsDiv = document.getElementById(`task-details-${taskId}`);
+    if (detailsDiv) {
+        detailsDiv.classList.toggle('show-details');
+    }
+}
+
+function renderRobotTasks() {
+    const container = document.getElementById('robotTasksContainer');
+    if (!container) return;
+    
+    if (robotTasks.length === 0) {
+        container.innerHTML = `<div class="empty-tasks-state">No active tasks. Select a quick action above to start.</div>`;
+        return;
+    }
+    
+    container.innerHTML = robotTasks.map(task => {
+        const isCancelable = task.status === 'Running' || task.status === 'Pending';
+        let statusClass = 'status-pending';
+        if (task.status === 'Running') statusClass = 'status-running';
+        if (task.status === 'Completed') statusClass = 'status-completed';
+        if (task.status === 'Failed') statusClass = 'status-failed';
+        if (task.status === 'Cancelled') statusClass = 'status-cancelled';
+        
+        return `
+            <div class="task-card">
+                <div class="task-card-main">
+                    <div class="task-info">
+                        <div class="task-title-row">
+                            <span class="task-name">${task.name}</span>
+                            <span class="task-id">${task.id}</span>
+                        </div>
+                        <div class="task-status-row">
+                            <span class="task-badge ${statusClass}">${task.status}</span>
+                            <div class="task-progress-wrapper">
+                                <div class="task-progress-track">
+                                    <div class="task-progress-fill" style="width: ${task.progress}%"></div>
+                                </div>
+                                <span class="task-progress-text">${task.progress}%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="task-actions">
+                        <button class="task-btn btn-details" onclick="toggleTaskDetails('${task.id}')" title="Details">Info</button>
+                        ${isCancelable ? `<button class="task-btn btn-cancel" onclick="cancelRobotTask('${task.id}')" title="Cancel Task">Cancel</button>` : ''}
+                    </div>
+                </div>
+                <div class="task-details-panel" id="task-details-${task.id}">
+                    <p>${task.details}</p>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+    function scrollToSection(sectionId) {
+        if (sectionId === 'top') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        
+        const section = document.getElementById(sectionId);
+        if (section) {
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            
+            // Highlight section briefly
+            section.style.transition = 'box-shadow 0.3s ease';
+            section.style.boxShadow = '0 0 0 3px rgba(59, 130, 246, 0.5)';
+            setTimeout(() => {
+                section.style.boxShadow = '';
+            }, 1000);
+        }
+    }
+
+    // =========================================================
+    //  Smart Alerts Center — Frontend Logic
+    // =========================================================
+
+    let sarasAlerts = [];
+    let alertIdCounter = 1000;
+    let currentAlertFilter = 'all';
+
+    function getAlertIcon(type) {
+        switch (type) {
+            case 'critical': return '🔴';
+            case 'warning':  return '🟡';
+            case 'info':     return '🔵';
+            case 'success':  return '🟢';
+            default:         return '⚪';
+        }
+    }
+
+    function getAlertCounts() {
+        return {
+            total:    sarasAlerts.length,
+            critical: sarasAlerts.filter(a => a.type === 'critical').length,
+            warning:  sarasAlerts.filter(a => a.type === 'warning').length,
+            info:     sarasAlerts.filter(a => a.type === 'info').length,
+            success:  sarasAlerts.filter(a => a.type === 'success').length
+        };
+    }
+
+    function addSarasAlert(type, title, message, source) {
+        const alert = {
+            id: 'ALT-' + (alertIdCounter++),
+            type: type || 'info',
+            title: title || 'Alert',
+            message: message || '',
+            source: source || 'SARAS',
+            time: new Date().toLocaleTimeString()
+        };
+        sarasAlerts.unshift(alert);
+        console.log('[SARAS Alert]', alert.type.toUpperCase(), '—', alert.title, '|', alert.message);
+        renderSarasAlerts(currentAlertFilter);
+    }
+
+    function renderSarasAlerts(filter) {
+        filter = filter || 'all';
+        const container = document.getElementById('alertsList');
+        if (!container) return;
+
+        // Update counts
+        const counts = getAlertCounts();
+        const countTotal    = document.getElementById('alertCountTotal');
+        const countCritical = document.getElementById('alertCountCritical');
+        const countWarning  = document.getElementById('alertCountWarning');
+        const countInfo     = document.getElementById('alertCountInfo');
+        const countSuccess  = document.getElementById('alertCountSuccess');
+        if (countTotal)    countTotal.textContent    = counts.total;
+        if (countCritical) countCritical.textContent = counts.critical;
+        if (countWarning)  countWarning.textContent  = counts.warning;
+        if (countInfo)     countInfo.textContent     = counts.info;
+        if (countSuccess)  countSuccess.textContent  = counts.success;
+
+        // Filter
+        const filtered = filter === 'all'
+            ? sarasAlerts
+            : sarasAlerts.filter(a => a.type === filter);
+
+        if (filtered.length === 0) {
+            container.innerHTML = '<div class="alerts-empty-state">No alerts yet. SARAS will show important events here.</div>';
             return;
         }
 
-        menu.classList.toggle("active");
-    };
+        container.innerHTML = filtered.map(a => {
+            return `
+                <div class="alert-item alert-type-${a.type}">
+                    <div class="alert-item-icon">${getAlertIcon(a.type)}</div>
+                    <div class="alert-item-body">
+                        <div class="alert-item-header">
+                            <span class="alert-item-title">${a.title}</span>
+                            <span class="alert-item-badge badge-${a.type}">${a.type}</span>
+                        </div>
+                        <div class="alert-item-message">${a.message}</div>
+                        <div class="alert-item-meta">
+                            <span class="alert-item-source">${a.source}</span>
+                            <span class="alert-item-time">${a.time}</span>
+                            <span class="alert-item-id">${a.id}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
 
-    window.closeSettingsMenu = function () {
-        const menu = document.getElementById("settingsDropdown");
+    function openAlertsCenter() {
+        renderSarasAlerts(currentAlertFilter);
+        openAppModal('alertsCenterModal');
+    }
 
-        if (menu) {
-            menu.classList.remove("active");
+    function clearSarasAlerts() {
+        sarasAlerts = [];
+        currentAlertFilter = 'all';
+        // Reset active filter badge
+        document.querySelectorAll('.alert-filter-badge').forEach(b => b.classList.remove('active'));
+        const allBtn = document.querySelector('.alert-filter-badge[data-filter="all"]');
+        if (allBtn) allBtn.classList.add('active');
+        renderSarasAlerts('all');
+    }
+
+    function filterSarasAlerts(filter) {
+        currentAlertFilter = filter;
+        // Toggle active badge
+        document.querySelectorAll('.alert-filter-badge').forEach(b => b.classList.remove('active'));
+        const activeBtn = document.querySelector('.alert-filter-badge[data-filter="' + filter + '"]');
+        if (activeBtn) activeBtn.classList.add('active');
+        renderSarasAlerts(filter);
+    }
+
+    function addTestAlert() {
+        const samples = [
+            { type: 'critical', title: 'System overload detected',       message: 'CPU usage exceeded safe threshold.',               source: 'System Monitor' },
+            { type: 'warning',  title: 'Camera is off',                  message: 'Start the camera before running vision tasks.',     source: 'Camera System' },
+            { type: 'info',     title: 'New firmware available',         message: 'SARAS firmware v3.2 is ready to install.',          source: 'System Update' },
+            { type: 'success',  title: 'Security check passed',         message: 'Known user verified with full control access.',     source: 'Security Check' },
+            { type: 'warning',  title: 'Unknown identity detected',     message: 'Privacy mode activated for unknown person.',        source: 'Identity System' },
+            { type: 'critical', title: 'Robot task failed',              message: 'Scan Room failed — linked action not found.',       source: 'Robot Task Management' },
+            { type: 'success',  title: 'Snapshot captured',              message: 'Snapshot saved to vault successfully.',              source: 'Camera System' },
+            { type: 'info',     title: 'Dashboard ready',               message: 'All SARAS subsystems initialized.',                 source: 'SARAS Core' }
+        ];
+        const sample = samples[Math.floor(Math.random() * samples.length)];
+        addSarasAlert(sample.type, sample.title, sample.message, sample.source);
+    }
+
+    // =========================================================
+    //  Reports Center — Frontend Logic
+    // =========================================================
+
+    const _sarasSessionStart = new Date();
+
+    function getReportsCameraStatus() {
+        try {
+            if (typeof isSarasCameraActive === 'function' && isSarasCameraActive()) return 'Active';
+            const v = document.querySelector('video');
+            if (v && v.srcObject && v.srcObject.active) return 'Active';
+        } catch (e) {}
+        return 'Standby';
+    }
+
+    function getReportsIdentitySnapshot() {
+        try {
+            if (typeof getCurrentIdentitySnapshot === 'function') {
+                return getCurrentIdentitySnapshot();
+            }
+        } catch (e) {}
+        return { name: 'Not available', access: 'Not available', known: 'Not available', confidence: 'Not available' };
+    }
+
+    function getReportsTaskSummary() {
+        const tasks = (typeof robotTasks !== 'undefined' && Array.isArray(robotTasks)) ? robotTasks : [];
+        const completed = tasks.filter(t => t.status === 'Completed').length;
+        const failed    = tasks.filter(t => t.status === 'Failed').length;
+        const running   = tasks.filter(t => t.status === 'Running').length;
+        const last      = tasks.length > 0 ? tasks[0] : null;
+        return { total: tasks.length, completed, failed, running, last };
+    }
+
+    function getReportsAlertSummary() {
+        const alerts = (typeof sarasAlerts !== 'undefined' && Array.isArray(sarasAlerts)) ? sarasAlerts : [];
+        const critical = alerts.filter(a => a.type === 'critical').length;
+        const warnings = alerts.filter(a => a.type === 'warning').length;
+        const info     = alerts.filter(a => a.type === 'info').length;
+        const success  = alerts.filter(a => a.type === 'success').length;
+        const last     = alerts.length > 0 ? alerts[0] : null;
+        return { total: alerts.length, critical, warnings, info, success, last };
+    }
+
+    function buildSarasReport() {
+        const now = new Date();
+        const elapsed = Math.floor((now - _sarasSessionStart) / 1000);
+        const mins = Math.floor(elapsed / 60);
+        const secs = elapsed % 60;
+        const sessionTime = mins + 'm ' + secs + 's';
+
+        const camera   = getReportsCameraStatus();
+        const identity = getReportsIdentitySnapshot();
+        const tasks    = getReportsTaskSummary();
+        const alerts   = getReportsAlertSummary();
+
+        let report = '';
+        report += '═══════════════════════════════════════\n';
+        report += '  SARAS AI Hub — Session Report\n';
+        report += '═══════════════════════════════════════\n\n';
+        report += 'Generated: ' + now.toLocaleString() + '\n';
+        report += 'Session Duration: ' + sessionTime + '\n\n';
+
+        report += '── System Status ──────────────────────\n';
+        report += 'Camera Status: ' + camera + '\n\n';
+
+        report += '── Current Identity ───────────────────\n';
+        report += 'Name:       ' + identity.name + '\n';
+        report += 'Access:     ' + identity.access + '\n';
+        report += 'Known:      ' + identity.known + '\n';
+        report += 'Confidence: ' + identity.confidence + '\n\n';
+
+        report += '── Robot Tasks ────────────────────────\n';
+        report += 'Total:     ' + tasks.total + '\n';
+        report += 'Completed: ' + tasks.completed + '\n';
+        report += 'Failed:    ' + tasks.failed + '\n';
+        report += 'Running:   ' + tasks.running + '\n';
+        report += 'Last Task: ' + (tasks.last ? tasks.last.name + ' (' + tasks.last.status + ')' : 'None') + '\n\n';
+
+        report += '── Alerts ─────────────────────────────\n';
+        report += 'Total:    ' + alerts.total + '\n';
+        report += 'Critical: ' + alerts.critical + '\n';
+        report += 'Warnings: ' + alerts.warnings + '\n';
+        report += 'Info:     ' + alerts.info + '\n';
+        report += 'Success:  ' + alerts.success + '\n';
+        report += 'Last Alert: ' + (alerts.last ? alerts.last.title : 'None') + '\n\n';
+
+        report += '── Notes ──────────────────────────────\n';
+        report += 'This report is generated from the current\n';
+        report += 'dashboard session. No backend API was called.\n';
+        report += '═══════════════════════════════════════\n';
+
+        return {
+            text: report,
+            sessionTime,
+            camera,
+            identity,
+            tasks,
+            alerts
+        };
+    }
+
+    function renderReportsCenter() {
+        const data = buildSarasReport();
+
+        // Summary cards
+        const elSession  = document.getElementById('rptSessionTime');
+        const elCamera   = document.getElementById('rptCameraStatus');
+        const elTasks    = document.getElementById('rptCompletedTasks');
+        const elAlerts   = document.getElementById('rptAlertsCount');
+        if (elSession)  elSession.textContent  = data.sessionTime;
+        if (elCamera)   elCamera.textContent   = data.camera;
+        if (elTasks)    elTasks.textContent     = data.tasks.completed;
+        if (elAlerts)   elAlerts.textContent    = data.alerts.total;
+
+        // Identity grid
+        const elName   = document.getElementById('rptIdentityName');
+        const elAccess = document.getElementById('rptIdentityAccess');
+        const elKnown  = document.getElementById('rptIdentityKnown');
+        const elConf   = document.getElementById('rptIdentityConfidence');
+        if (elName)   elName.textContent   = data.identity.name;
+        if (elAccess) elAccess.textContent = data.identity.access;
+        if (elKnown)  elKnown.textContent  = data.identity.known;
+        if (elConf)   elConf.textContent   = data.identity.confidence;
+
+        // Activity summary
+        const elLastTask  = document.getElementById('rptLastTask');
+        const elLastAlert = document.getElementById('rptLastAlert');
+        const elFailed    = document.getElementById('rptFailedTasks');
+        const elCritical  = document.getElementById('rptCriticalAlerts');
+        if (elLastTask)  elLastTask.textContent  = data.tasks.last ? data.tasks.last.name + ' (' + data.tasks.last.status + ')' : 'None';
+        if (elLastAlert) elLastAlert.textContent = data.alerts.last ? data.alerts.last.title : 'None';
+        if (elFailed)    elFailed.textContent    = data.tasks.failed;
+        if (elCritical)  elCritical.textContent  = data.alerts.critical;
+
+        // Text preview
+        const elPreview = document.getElementById('rptTextPreview');
+        if (elPreview) elPreview.textContent = data.text;
+    }
+
+    function copySarasReport() {
+        const data = buildSarasReport();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(data.text).then(() => {
+                const btn = document.querySelector('.reports-footer-btn.btn-copy');
+                if (btn) {
+                    const orig = btn.innerHTML;
+                    btn.innerHTML = '✅ Copied!';
+                    setTimeout(() => { btn.innerHTML = orig; }, 2000);
+                }
+            }).catch(() => {
+                fallbackCopyReport(data.text);
+            });
+        } else {
+            fallbackCopyReport(data.text);
         }
-    };
+    }
 
-    document.addEventListener("click", function (event) {
-        const wrapper = document.querySelector(".topbar-settings-wrap");
+    function fallbackCopyReport(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        const btn = document.querySelector('.reports-footer-btn.btn-copy');
+        if (btn) {
+            const orig = btn.innerHTML;
+            btn.innerHTML = '✅ Copied!';
+            setTimeout(() => { btn.innerHTML = orig; }, 2000);
+        }
+    }
 
-        if (!wrapper) {
-            return;
+    function openReportsCenter() {
+        renderReportsCenter();
+        openAppModal('reportsCenterModal');
+    }
+
+    // =========================================================
+    //  SARAS Self-Test — Frontend Logic
+    // =========================================================
+
+    let lastSelfTestResults = [];
+
+    function getSelftestIcon(status) {
+        switch (status) {
+            case 'Active':    return '🟢';
+            case 'Ready':     return '🔵';
+            case 'Warning':   return '🟡';
+            case 'Offline':   return '🔴';
+            case 'Not Found': return '⚪';
+            default:          return '⚪';
+        }
+    }
+
+    function runSarasSelfTest() {
+        const runBtn = document.querySelector('.selftest-footer-btn.btn-run');
+        if (runBtn) {
+            runBtn.disabled = true;
+            runBtn.innerHTML = '⏳ Running...';
         }
 
-        if (!wrapper.contains(event.target)) {
-            window.closeSettingsMenu();
+        // Short delay so the user sees the "Running..." state
+        setTimeout(function() {
+        const results = [];
+
+        // 1. Camera
+        (function() {
+            let status = 'Offline', note = 'Camera is not active.';
+            try {
+                if (typeof isSarasCameraActive === 'function' && isSarasCameraActive()) {
+                    status = 'Active'; note = 'Camera feed is running.';
+                } else {
+                    const v = document.querySelector('video');
+                    if (v && v.srcObject && v.srcObject.active) {
+                        status = 'Active'; note = 'Camera feed detected.';
+                    }
+                }
+            } catch(e) {}
+            results.push({ name: 'Camera', icon: '📷', status, note });
+        })();
+
+        // 2. Live Boxes
+        (function() {
+            let status = 'Not Found', note = 'Live Boxes toggle not found.';
+            if (typeof liveBoxesEnabled !== 'undefined') {
+                status = liveBoxesEnabled ? 'Active' : 'Ready';
+                note = liveBoxesEnabled ? 'Live Boxes are scanning.' : 'Live Boxes available but off.';
+            }
+            results.push({ name: 'Live Boxes', icon: '▣', status, note });
+        })();
+
+        // 3. Identity System
+        (function() {
+            let status = 'Not Found', note = 'Identity section not detected.';
+            try {
+                if (typeof getCurrentIdentitySnapshot === 'function') {
+                    const id = getCurrentIdentitySnapshot();
+                    if (id.known && id.known.toLowerCase() === 'yes') {
+                        status = 'Ready'; note = 'Known identity: ' + id.name + '.';
+                    } else {
+                        status = 'Warning'; note = 'Identity unknown or limited.';
+                    }
+                } else {
+                    const nameEl = document.getElementById('identityTopName');
+                    if (nameEl) {
+                        status = 'Ready'; note = 'Identity panel found.';
+                    }
+                }
+            } catch(e) {}
+            results.push({ name: 'Identity System', icon: '🪪', status, note });
+        })();
+
+        // 4. AI Chat
+        (function() {
+            const input = document.getElementById('textInput');
+            const sendBtn = document.querySelector('.chat-send-btn');
+            const status = (input && sendBtn) ? 'Ready' : 'Not Found';
+            const note = (input && sendBtn) ? 'Chat input and send button found.' : 'Chat UI elements missing.';
+            results.push({ name: 'AI Chat', icon: '💬', status, note });
+        })();
+
+        // 5. Voice Input
+        (function() {
+            const voiceBtn = document.getElementById('voiceInputBtn');
+            let status = voiceBtn ? 'Ready' : 'Not Found';
+            let note = voiceBtn ? 'Voice button found in chat input.' : 'Voice button not found.';
+            if (typeof isListening !== 'undefined' && isListening) {
+                status = 'Active'; note = 'Currently listening.';
+            }
+            results.push({ name: 'Voice Input', icon: '🎤', status, note });
+        })();
+
+        // 6. Robot Tasks
+        (function() {
+            const modal = document.getElementById('robotTasksModal');
+            const fnExists = typeof addRobotTask === 'function';
+            const status = (modal && fnExists) ? 'Ready' : (modal || fnExists) ? 'Warning' : 'Not Found';
+            const note = (modal && fnExists) ? 'Task modal and functions available.' : 'Robot Tasks partially or not available.';
+            results.push({ name: 'Robot Tasks', icon: '📋', status, note });
+        })();
+
+        // 7. Smart Alerts
+        (function() {
+            const modal = document.getElementById('alertsCenterModal');
+            const fnExists = typeof addSarasAlert === 'function';
+            const status = (modal && fnExists) ? 'Ready' : 'Not Found';
+            const note = (modal && fnExists) ? 'Alerts Center available.' : 'Smart Alerts not detected.';
+            results.push({ name: 'Smart Alerts', icon: '🔔', status, note });
+        })();
+
+        // 8. Reports Center
+        (function() {
+            const modal = document.getElementById('reportsCenterModal');
+            const fnExists = typeof openReportsCenter === 'function';
+            const status = (modal && fnExists) ? 'Ready' : 'Not Found';
+            const note = (modal && fnExists) ? 'Reports Center available.' : 'Reports Center not detected.';
+            results.push({ name: 'Reports Center', icon: '📈', status, note });
+        })();
+
+        // 9. Settings
+        (function() {
+            const modal = document.getElementById('settingsModal');
+            const status = modal ? 'Ready' : 'Not Found';
+            const note = modal ? 'Settings modal available.' : 'Settings modal not found.';
+            results.push({ name: 'Settings', icon: '⚙️', status, note });
+        })();
+
+        // 10. Sidebar Navigation
+        (function() {
+            const sidebar = document.querySelector('.saras-sidebar');
+            const status = sidebar ? 'Ready' : 'Not Found';
+            const note = sidebar ? 'Sidebar navigation detected.' : 'Sidebar not found.';
+            results.push({ name: 'Sidebar Navigation', icon: '≡', status, note });
+        })();
+
+        lastSelfTestResults = results;
+        renderSarasSelfTest(results);
+
+        // Restore button
+        if (runBtn) {
+            runBtn.disabled = false;
+            runBtn.innerHTML = '✅ Done!';
+            setTimeout(function() { runBtn.innerHTML = '▶ Run Test'; }, 1500);
         }
-    });
+
+        // Alert integration
+        if (typeof addSarasAlert === 'function') {
+            const readyCount = results.filter(r => r.status === 'Ready' || r.status === 'Active').length;
+            addSarasAlert('info', 'Self-Test completed', readyCount + ' / ' + results.length + ' systems ready.', 'SARAS Self-Test');
+        }
+        }, 400);
+    }
+
+    function renderSarasSelfTest(results) {
+        const container = document.getElementById('selftestResults');
+        const scoreEl = document.getElementById('selftestScoreValue');
+        if (!container) return;
+
+        const readyCount = results.filter(r => r.status === 'Ready' || r.status === 'Active').length;
+
+        if (scoreEl) {
+            scoreEl.textContent = readyCount + ' / ' + results.length;
+        }
+
+        // Color the score card
+        const scoreCard = document.getElementById('selftestScoreCard');
+        if (scoreCard) {
+            scoreCard.className = 'selftest-score-card';
+            if (readyCount === results.length) scoreCard.classList.add('score-perfect');
+            else if (readyCount >= results.length * 0.7) scoreCard.classList.add('score-good');
+            else scoreCard.classList.add('score-warn');
+        }
+
+        container.innerHTML = results.map(r => {
+            const badgeClass = 'selftest-badge badge-' + r.status.toLowerCase().replace(' ', '-');
+            return `
+                <div class="selftest-row">
+                    <span class="selftest-row-icon">${r.icon}</span>
+                    <span class="selftest-row-name">${r.name}</span>
+                    <span class="selftest-row-note">${r.note}</span>
+                    <span class="${badgeClass}">${r.status}</span>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function openSarasSelfTest() {
+        // Auto-run on open
+        runSarasSelfTest();
+        openAppModal('sarasSelfTestModal');
+    }
+
+    function copySarasSelfTestResults() {
+        if (lastSelfTestResults.length === 0) {
+            runSarasSelfTest();
+        }
+        const readyCount = lastSelfTestResults.filter(r => r.status === 'Ready' || r.status === 'Active').length;
+        let text = '═══════════════════════════════════════\n';
+        text += '  SARAS Self-Test Results\n';
+        text += '═══════════════════════════════════════\n\n';
+        lastSelfTestResults.forEach(r => {
+            text += r.name + ': ' + r.status + '\n';
+        });
+        text += '\nOverall: ' + readyCount + ' / ' + lastSelfTestResults.length + ' systems ready\n';
+        text += '═══════════════════════════════════════\n';
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.querySelector('.selftest-footer-btn.btn-copy');
+                if (btn) { const o = btn.innerHTML; btn.innerHTML = '✅ Copied!'; setTimeout(() => { btn.innerHTML = o; }, 2000); }
+            }).catch(() => { fallbackCopySelfTest(text); });
+        } else {
+            fallbackCopySelfTest(text);
+        }
+    }
+
+    function fallbackCopySelfTest(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch(e) {}
+        document.body.removeChild(ta);
+        const btn = document.querySelector('.selftest-footer-btn.btn-copy');
+        if (btn) { const o = btn.innerHTML; btn.innerHTML = '✅ Copied!'; setTimeout(() => { btn.innerHTML = o; }, 2000); }
+    }
 </script>
 
-    <script src="/static/js/app.js?v=identity_stabilizer_2"></script>
+    <script src="/static/js/app.js?v=stable_identity_topbar_1"></script>
 </body>
 </html>

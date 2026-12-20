@@ -50,3 +50,17 @@ check_js_basic.py
 update_css.py
 clean_login_css.py
 test_models.py
+
+# Local SARAS backups
+*_BACKUP_*
+*_FINAL_*
+*_STABLE_*
+*_WORKING_*
+deployment_backup/
+old_backups/
+
+# Runtime/generated folders
+data/
+static/debug/
+static/img/
+graphify-out/

@@ -1,4 +1,5 @@
 import os
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -38,6 +39,15 @@ class SarasVision:
 
         self.min_confidence = min_confidence
         self.live_confidence = live_confidence
+        # People are the main target, so they keep the lower threshold.
+        # Other objects need more confidence to cut false positives
+        # (e.g. striped fabric detected as a "tie").
+        self.object_confidence = float(os.getenv("SARAS_OBJECT_CONFIDENCE", "0.45"))
+        # Stricter thresholds for labels that are often false positives,
+        # e.g. SARAS_LABEL_CONFIDENCE="tie:0.70,remote:0.60".
+        self.label_confidence = self._parse_label_confidence(
+            os.getenv("SARAS_LABEL_CONFIDENCE", "tie:0.70")
+        )
         self.min_box_area = min_box_area
         self.smoothing_alpha = smoothing_alpha
         self.detection_cache_ttl = detection_cache_ttl
@@ -45,6 +55,8 @@ class SarasVision:
 
         self.last_analysis: Optional[Dict[str, Any]] = None
         self.last_frame: Optional[np.ndarray] = None
+        self.last_frame_time: float = 0.0
+        self.frame_lock = threading.Lock()
 
         self.previous_live_boxes: List[Dict[str, Any]] = []
         self.cached_live_boxes: List[Dict[str, Any]] = []
@@ -56,12 +68,24 @@ class SarasVision:
 
     def set_current_frame(self, frame: np.ndarray) -> None:
         if frame is not None and isinstance(frame, np.ndarray) and frame.size > 0:
-            self.last_frame = frame.copy()
+            with self.frame_lock:
+                self.last_frame = frame.copy()
+                self.last_frame_time = time.time()
 
     def get_current_frame(self) -> Optional[np.ndarray]:
-        if self.last_frame is None:
+        with self.frame_lock:
+            if self.last_frame is None:
+                return None
+            return self.last_frame.copy()
+
+    def get_frame_age(self) -> Optional[float]:
+        """
+        Return the age in seconds of the last stored frame.
+        Returns None if no frame has ever been stored.
+        """
+        if not self.last_frame_time:
             return None
-        return self.last_frame.copy()
+        return time.time() - self.last_frame_time
 
     def get_last_analysis(self) -> Dict[str, Any]:
         if self.last_analysis is None:
@@ -122,6 +146,34 @@ class SarasVision:
         return {"status": "success", "detections": []}
 
     # =========================================================
+    # Confidence thresholds
+    # =========================================================
+
+    @staticmethod
+    def _parse_label_confidence(raw: str) -> Dict[str, float]:
+        """Parse "tie:0.70,remote:0.60" into {"tie": 0.7, "remote": 0.6}."""
+        result: Dict[str, float] = {}
+        for part in str(raw or "").split(","):
+            if ":" not in part:
+                continue
+            label, value = part.split(":", 1)
+            label = label.strip().lower()
+            try:
+                result[label] = float(value.strip())
+            except ValueError:
+                print(f"[SarasVision] Ignoring bad SARAS_LABEL_CONFIDENCE entry: {part!r}")
+        return result
+
+    def _min_confidence_for(self, label: str) -> float:
+        """People keep the base threshold; other objects need more confidence."""
+        key = str(label or "").lower()
+        if key in self.label_confidence:
+            return self.label_confidence[key]
+        if key == "person":
+            return 0.0  # already filtered by the conf passed to predict()
+        return self.object_confidence
+
+    # =========================================================
     # Core detection
     # =========================================================
 
@@ -153,6 +205,9 @@ class SarasVision:
                 continue
 
             label = self.class_names.get(int(cls_id), str(cls_id))
+
+            if float(conf) < self._min_confidence_for(label):
+                continue
 
             detection = {
                 "label": label,

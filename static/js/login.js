@@ -201,7 +201,7 @@ function waitForVideoReady(video) {
     });
 }
 
-function captureLoginFrameBlob() {
+function captureLoginFrameBlob(maxSize = 0, quality = 0.92) {
     return new Promise((resolve, reject) => {
         const video = document.getElementById("loginVideo");
         const canvas = document.getElementById("loginCanvas");
@@ -220,8 +220,10 @@ function captureLoginFrameBlob() {
         const videoHeight = video.videoHeight;
         const size = Math.min(videoWidth, videoHeight);
 
-        canvas.width = size;
-        canvas.height = size;
+        const outSize = maxSize > 0 ? Math.min(size, maxSize) : size;
+
+        canvas.width = outSize;
+        canvas.height = outSize;
 
         const ctx = canvas.getContext("2d");
 
@@ -233,7 +235,7 @@ function captureLoginFrameBlob() {
         const sx = Math.floor((videoWidth - size) / 2);
         const sy = Math.floor((videoHeight - size) / 2);
 
-        ctx.drawImage(video, sx, sy, size, size, 0, 0, size, size);
+        ctx.drawImage(video, sx, sy, size, size, 0, 0, outSize, outSize);
 
         canvas.toBlob(
             (blob) => {
@@ -245,7 +247,7 @@ function captureLoginFrameBlob() {
                 resolve(blob);
             },
             "image/jpeg",
-            0.92
+            quality
         );
     });
 }
@@ -264,6 +266,52 @@ function buildFaceFormData(blob) {
 /* =========================================================
    Face Login
    ========================================================= */
+
+/* Liveness burst: ~3 s of small frames so a blink (100-300 ms) is caught. */
+const LIVENESS_BURST_FRAMES = 24;
+const LIVENESS_FRAME_INTERVAL_MS = 125;
+const LIVENESS_FRAME_SIZE = 360;
+const LIVENESS_TRIES_PER_ATTEMPT = 3;
+
+async function captureLivenessBurst() {
+    const video = document.getElementById("loginVideo");
+    const frames = [];
+
+    for (let i = 0; i < LIVENESS_BURST_FRAMES; i++) {
+        await waitForVideoReady(video);
+        const blob = await captureLoginFrameBlob(LIVENESS_FRAME_SIZE, 0.8);
+
+        if (blob && blob.size > 1000) {
+            frames.push(blob);
+        }
+
+        await wait(LIVENESS_FRAME_INTERVAL_MS);
+    }
+
+    return frames;
+}
+
+async function sendLivenessBurst(frames) {
+    const formData = new FormData();
+
+    frames.forEach((blob, index) => {
+        formData.append("frames", blob, `live_${index}.jpg`);
+    });
+    formData.append("source", "login_liveness");
+
+    const response = await fetch("/login_face_live", {
+        method: "POST",
+        body: formData
+    });
+
+    const data = await safeJson(response);
+
+    if (!response.ok) {
+        throw new Error(data.message || data.error || `Liveness HTTP ${response.status}`);
+    }
+
+    return data;
+}
 
 async function startFaceRecognitionLogin() {
     if (isLoginBusy) {
@@ -284,82 +332,66 @@ async function startFaceRecognitionLogin() {
 
         await startLoginCamera();
 
-        setLoginStatus(
-            "Scanning face",
-            "Please look directly at the camera.",
-            "normal"
-        );
+        let lastMessage = "";
 
-        await wait(900);
-        await waitForVideoReady(document.getElementById("loginVideo"));
-
-        const frameBlob = await captureLoginFrameBlob();
-
-        if (!frameBlob || frameBlob.size < 1000) {
-            throw new Error("Captured frame is empty. Please try again.");
-        }
-
-        setLoginStatus(
-            "Matching identity",
-            "Sending face frame to SARAS identity engine.",
-            "normal"
-        );
-
-        await uploadLoginFrame(frameBlob);
-
-        const data = await recognizeLoginFace(frameBlob);
-
-        const granted =
-            data.success === true ||
-            data.granted === true ||
-            data.known === true ||
-            data.status === "success";
-
-        const denied =
-            data.success === false ||
-            data.granted === false ||
-            data.known === false ||
-            data.status === "error";
-
-        if (!granted || denied) {
-            loginAttempts += 1;
-            updateAttemptCounter();
-
+        for (let attempt = 0; attempt < LIVENESS_TRIES_PER_ATTEMPT; attempt++) {
             setLoginStatus(
-                "Access denied",
-                data.message || data.error || "Unknown person detected. Try again or use PIN.",
-                "error"
+                "Look at the camera and blink",
+                "SARAS checks that a real person is present (anti-photo).",
+                "normal"
             );
 
-            return;
+            const frames = await captureLivenessBurst();
+
+            if (frames.length < 5) {
+                throw new Error("Camera frames are empty. Please try again.");
+            }
+
+            setLoginStatus(
+                "Verifying",
+                "Checking blink and matching identity...",
+                "normal"
+            );
+
+            const data = await sendLivenessBurst(frames);
+
+            if (data.granted === true && data.success === true) {
+                const name = data.name || data.current_user || "Verified User";
+                const access = data.access_level || "user";
+
+                saveSessionIdentity(name, access, "face");
+
+                setLoginStatus(
+                    `Welcome, ${name}`,
+                    `Liveness confirmed. Access level: ${access}. Redirecting...`,
+                    "success"
+                );
+
+                await wait(1200);
+
+                window.location.href = "/";
+                return;
+            }
+
+            lastMessage = data.message || "Verification failed.";
+
+            // Recognition said "not a known person": stop, no point retrying.
+            if (data.status === "denied") {
+                break;
+            }
+
+            setLoginStatus("Try again", lastMessage, "normal");
+            await wait(900);
         }
 
-        const name =
-            data.name ||
-            data.current_user ||
-            data.user ||
-            data.identity_name ||
-            "Verified User";
-
-        const access =
-            data.access_level ||
-            data.access ||
-            data.role ||
-            "user";
-
-        saveSessionIdentity(name, access, "face");
+        loginAttempts += 1;
+        updateAttemptCounter();
 
         setLoginStatus(
-            `Welcome, ${name}`,
-            `Access level: ${access}. Redirecting to SARAS Brain...`,
-            "success"
+            "Access denied",
+            lastMessage || "Could not verify a live, known face. Try again or use PIN.",
+            "error"
         );
-
-        speakLogin(`Access granted. Welcome ${name}.`);
-
-        await wait(1200);
-
-        window.location.href = "/";
     } catch (error) {
         console.error("Face login error:", error);
 
@@ -455,8 +487,6 @@ async function submitPinLogin() {
             "success"
         );
 
-        speakLogin(`Access granted. Welcome ${name}.`);
-
         await wait(900);
 
         window.location.href = "/";
@@ -531,8 +561,6 @@ async function submitUserIdLogin() {
             "success"
         );
 
-        speakLogin(`Access granted. Welcome ${name}.`);
-
         await wait(900);
 
         window.location.href = "/";
@@ -604,8 +632,16 @@ function saveSessionIdentity(name, accessLevel, method) {
 
     if (isRememberChecked()) {
         localStorage.setItem("saras_current_identity", JSON.stringify(payload));
+        localStorage.setItem("saras_logged_in_name", name);
+        localStorage.setItem("saras_access_level", accessLevel);
+        localStorage.setItem("saras_known_user", "true");
+        localStorage.setItem("saras_login_method", method);
     } else {
         sessionStorage.setItem("saras_current_identity", JSON.stringify(payload));
+        sessionStorage.setItem("saras_logged_in_name", name);
+        sessionStorage.setItem("saras_access_level", accessLevel);
+        sessionStorage.setItem("saras_known_user", "true");
+        sessionStorage.setItem("saras_login_method", method);
     }
 }
 
