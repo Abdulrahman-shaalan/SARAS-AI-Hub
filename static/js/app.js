@@ -122,6 +122,9 @@ function initializeDashboard() {
 
     startIdentityLoop();
 
+    updateRobotBriefing();
+    setInterval(updateRobotBriefing, 2000);
+
     // System Health Monitor — poll every 5 seconds.
     fetchSystemHealth();
     setInterval(fetchSystemHealth, 5000);
@@ -1283,12 +1286,82 @@ function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
 }
 
+function updateTwinLegend() {
+    const list = document.getElementById("twinLegendList");
+
+    if (!list) {
+        return;
+    }
+
+    const counts = new Map();
+
+    (digitalTwinObjects || []).forEach((obj) => {
+        const name = obj.displayLabel || obj.label || "Object";
+        const entry = counts.get(name) || { count: 0, color: getTwinColor(obj.label) };
+        entry.count += 1;
+        counts.set(name, entry);
+    });
+
+    list.innerHTML = "";
+
+    if (counts.size === 0) {
+        const empty = document.createElement("div");
+        empty.className = "legend-item legend-empty";
+        empty.textContent = "No objects detected";
+        list.appendChild(empty);
+        return;
+    }
+
+    counts.forEach((entry, name) => {
+        const row = document.createElement("div");
+        row.className = "legend-item";
+
+        const dot = document.createElement("span");
+        dot.className = "legend-dot";
+        dot.style.background = entry.color;
+
+        row.appendChild(dot);
+        row.appendChild(document.createTextNode(` ${name}${entry.count > 1 ? ` ×${entry.count}` : ""}`));
+        list.appendChild(row);
+    });
+}
+
+function updateRobotBriefing() {
+    const el = document.getElementById("robotBriefingText");
+
+    if (!el) {
+        return;
+    }
+
+    const cameraOn = Boolean(cameraStream);
+    const identity = currentIdentityPayload || null;
+
+    let identityText = "Identity pending";
+    if (identity && identity.known && identity.name) {
+        identityText = `Identity: ${identity.name}`;
+    } else if (cameraOn && identity && identity.known === false && identity.lastCheck) {
+        identityText = "Identity not recognized";
+    }
+
+    const parts = [
+        "SARAS online",
+        cameraOn ? "Camera live" : "Camera off",
+        identityText,
+        cameraOn && liveBoxesEnabled ? "Live boxes on" : null,
+        "Chat ready"
+    ].filter(Boolean);
+
+    el.textContent = parts.join(" · ");
+}
+
 function drawDigitalTwinMap() {
     const canvas = document.getElementById("digitalTwinCanvas");
 
     if (!canvas) {
         return;
     }
+
+    updateTwinLegend();
 
     const ctx = canvas.getContext("2d");
 
@@ -1398,9 +1471,21 @@ function drawTwinObject(ctx, obj) {
     ctx.textBaseline = "middle";
     ctx.fillText(getTwinIcon(obj.label), obj.mapX, obj.mapY + 1);
 
-    ctx.fillStyle = "#e0f2fe";
-    ctx.font = "bold 12px Arial";
-    ctx.fillText(obj.displayLabel, obj.mapX, obj.mapY + obj.radius + 16);
+    // Label on a dark pill so it stays readable on the light map.
+    const labelText = obj.displayLabel;
+    const labelY = obj.mapY + obj.radius + 16;
+    ctx.font = "bold 13px Arial";
+    const labelWidth = ctx.measureText(labelText).width + 12;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") {
+        ctx.roundRect(obj.mapX - labelWidth / 2, labelY - 10, labelWidth, 20, 6);
+    } else {
+        ctx.rect(obj.mapX - labelWidth / 2, labelY - 10, labelWidth, 20);
+    }
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(labelText, obj.mapX, labelY + 1);
 
     ctx.restore();
 }

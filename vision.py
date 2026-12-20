@@ -39,6 +39,10 @@ class SarasVision:
 
         self.min_confidence = min_confidence
         self.live_confidence = live_confidence
+        # People are the main target, so they keep the lower threshold.
+        # Other objects need more confidence to cut false positives
+        # (e.g. striped fabric detected as a "tie").
+        self.object_confidence = float(os.getenv("SARAS_OBJECT_CONFIDENCE", "0.45"))
         self.min_box_area = min_box_area
         self.smoothing_alpha = smoothing_alpha
         self.detection_cache_ttl = detection_cache_ttl
@@ -168,6 +172,9 @@ class SarasVision:
                 continue
 
             label = self.class_names.get(int(cls_id), str(cls_id))
+
+            if label != "person" and float(conf) < self.object_confidence:
+                continue
 
             detection = {
                 "label": label,

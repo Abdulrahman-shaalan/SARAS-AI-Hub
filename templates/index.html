@@ -241,10 +241,9 @@
                     <div class="twin-layout">
                         <div class="twin-legend">
                             <div class="legend-title">OBJECTS</div>
-                            <div class="legend-item"><span class="legend-dot person-dot"></span> Person</div>
-                            <div class="legend-item"><span class="legend-dot chair-dot"></span> Chair</div>
-                            <div class="legend-item"><span class="legend-dot desk-dot"></span> Desk</div>
-                            <div class="legend-item"><span class="legend-dot door-dot"></span> Door</div>
+                            <div id="twinLegendList">
+                                <div class="legend-item legend-empty">No objects detected</div>
+                            </div>
                         </div>
 
                         <div class="twin-map-shell">
@@ -386,7 +385,7 @@
         <div class="chat-briefing-strip">
             <span class="chat-briefing-dot"></span>
             <strong>Robot Briefing:</strong>
-            <span id="robotBriefingText">SARAS online · Camera waiting · Identity pending · Chat ready</span>
+            <span id="robotBriefingText">SARAS online · Camera off · Identity pending · Chat ready</span>
         </div>
 
         <div class="chat-panel" id="chatMessages">

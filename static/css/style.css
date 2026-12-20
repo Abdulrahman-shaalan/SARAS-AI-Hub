@@ -9183,3 +9183,8 @@ body.dark-mode .selftest-results::-webkit-scrollbar-thumb {
     white-space: nowrap !important;
     border: 0 !important;
 }
+/* Dynamic digital twin legend */
+.legend-item.legend-empty {
+    color: #94a3b8;
+    font-style: italic;
+}
