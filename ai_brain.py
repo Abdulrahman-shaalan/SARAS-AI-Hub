@@ -12,8 +12,9 @@ class SarasAIBrain:
     SARAS AI Brain.
 
     Providers:
-    1. OpenRouter first
-    2. Ollama local fallback
+    1. Ollama (local, default) - nothing leaves the machine
+    2. OpenRouter (cloud) - used only if SARAS_AI_PROVIDER=openrouter,
+       or as a fallback when Ollama is unavailable and an API key is set
 
     Rules:
     - Always answer in English only.
@@ -22,7 +23,7 @@ class SarasAIBrain:
     """
 
     def __init__(self, model: Optional[str] = None):
-        self.provider = os.getenv("SARAS_AI_PROVIDER", "openrouter").lower().strip()
+        self.provider = os.getenv("SARAS_AI_PROVIDER", "ollama").lower().strip()
 
         self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
         self.openrouter_model = os.getenv(
@@ -429,7 +430,27 @@ Answer using general knowledge, reasoning, and the user's request only.
 
             except Exception as exc:
                 self.last_error = f"Ollama error: {exc}"
-                return f"AI connection error: {self.last_error}"
+
+                # Cloud fallback only when the user has configured an API key.
+                if not self.openrouter_api_key:
+                    return (
+                        "AI connection error: Ollama is not reachable. "
+                        "Start it with 'ollama serve' and pull a model, e.g. "
+                        f"'ollama pull {self.ollama_requested_model}'."
+                    )
+
+                try:
+                    self.active_provider = "openrouter_fallback"
+                    return self._answer_openrouter(
+                        user_message=user_message,
+                        scene_summary=scene_summary,
+                        focus_target=focus_target,
+                        memory_summary=memory_summary,
+                    )
+
+                except Exception as fallback_exc:
+                    self.last_error += f" | OpenRouter fallback error: {fallback_exc}"
+                    return f"AI connection error: {self.last_error}"
 
         try:
             self.active_provider = "openrouter"

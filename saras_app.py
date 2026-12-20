@@ -4709,7 +4709,7 @@ def api_system_health():
         uptime_seconds = round(now - APP_START_TIME, 1)
 
         # --- AI provider info (read from general_ai if available) ---
-        ai_provider = os.getenv("SARAS_AI_PROVIDER", "openrouter")
+        ai_provider = os.getenv("SARAS_AI_PROVIDER", "ollama")
         ai_key_configured = bool(os.getenv("OPENROUTER_API_KEY", "").strip())
 
         if general_ai is not None:
