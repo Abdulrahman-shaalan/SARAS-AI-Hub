@@ -63,3 +63,4 @@ old_backups/
 data/
 static/debug/
 static/img/
+graphify-out/
