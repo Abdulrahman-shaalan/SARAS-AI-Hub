@@ -43,6 +43,11 @@ class SarasVision:
         # Other objects need more confidence to cut false positives
         # (e.g. striped fabric detected as a "tie").
         self.object_confidence = float(os.getenv("SARAS_OBJECT_CONFIDENCE", "0.45"))
+        # Stricter thresholds for labels that are often false positives,
+        # e.g. SARAS_LABEL_CONFIDENCE="tie:0.70,remote:0.60".
+        self.label_confidence = self._parse_label_confidence(
+            os.getenv("SARAS_LABEL_CONFIDENCE", "tie:0.70")
+        )
         self.min_box_area = min_box_area
         self.smoothing_alpha = smoothing_alpha
         self.detection_cache_ttl = detection_cache_ttl
@@ -141,6 +146,34 @@ class SarasVision:
         return {"status": "success", "detections": []}
 
     # =========================================================
+    # Confidence thresholds
+    # =========================================================
+
+    @staticmethod
+    def _parse_label_confidence(raw: str) -> Dict[str, float]:
+        """Parse "tie:0.70,remote:0.60" into {"tie": 0.7, "remote": 0.6}."""
+        result: Dict[str, float] = {}
+        for part in str(raw or "").split(","):
+            if ":" not in part:
+                continue
+            label, value = part.split(":", 1)
+            label = label.strip().lower()
+            try:
+                result[label] = float(value.strip())
+            except ValueError:
+                print(f"[SarasVision] Ignoring bad SARAS_LABEL_CONFIDENCE entry: {part!r}")
+        return result
+
+    def _min_confidence_for(self, label: str) -> float:
+        """People keep the base threshold; other objects need more confidence."""
+        key = str(label or "").lower()
+        if key in self.label_confidence:
+            return self.label_confidence[key]
+        if key == "person":
+            return 0.0  # already filtered by the conf passed to predict()
+        return self.object_confidence
+
+    # =========================================================
     # Core detection
     # =========================================================
 
@@ -173,7 +206,7 @@ class SarasVision:
 
             label = self.class_names.get(int(cls_id), str(cls_id))
 
-            if label != "person" and float(conf) < self.object_confidence:
+            if float(conf) < self._min_confidence_for(label):
                 continue
 
             detection = {

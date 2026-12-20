@@ -46,6 +46,11 @@ try:
 except Exception:
     SarasFaceIdentity = None
 
+try:
+    from liveness import BlinkLivenessChecker
+except Exception:
+    BlinkLivenessChecker = None
+
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -78,8 +83,15 @@ if not os.path.exists(KNOWN_FACES_PATH):
     print("[SARAS] known_faces.dat created automatically.")
 
 
+# YOLO model: yolov8n.pt (fast) or yolov8s.pt (more accurate, slower).
+YOLO_MODEL_PATH = os.getenv("SARAS_YOLO_MODEL", "yolov8n.pt").strip() or "yolov8n.pt"
+if not os.path.exists(YOLO_MODEL_PATH):
+    print(f"[SARAS] {YOLO_MODEL_PATH} not found, falling back to yolov8n.pt")
+    YOLO_MODEL_PATH = "yolov8n.pt"
+print(f"[SARAS] Vision model: {YOLO_MODEL_PATH}")
+
 vision = SarasVision(
-    model_path="yolov8n.pt",
+    model_path=YOLO_MODEL_PATH,
     analysis_dir=ANALYSIS_DIR,
     min_confidence=0.35,
     live_confidence=0.38,
@@ -119,6 +131,12 @@ LATEST_FRAME_MAX_AGE_SECONDS = 2.5
 # Global lock: prevents two face_recognition calls from running simultaneously.
 # dlib (used by face_recognition) is not fully thread-safe under load.
 recognition_lock = threading.Lock()
+
+# Face login liveness (blink check). On by default; set SARAS_FACE_LIVENESS=0 to disable.
+FACE_LIVENESS_REQUIRED = os.getenv("SARAS_FACE_LIVENESS", "1").strip().lower() not in ("0", "false", "no", "off")
+LIVENESS_MAX_FRAMES = 40
+liveness_checker = BlinkLivenessChecker() if BlinkLivenessChecker is not None else None
+print(f"[SARAS] Face liveness required: {FACE_LIVENESS_REQUIRED} (engine available: {bool(liveness_checker and liveness_checker.available)})")
 
 # Uptime tracking — set once at startup.
 APP_START_TIME = time.time()
@@ -365,6 +383,42 @@ def _session_access_payload():
         }
 
     return None
+
+
+# =========================================================
+# Identity Center protection
+# Registering / deleting / listing faces needs a full_control login.
+# Exception: the very first registration (empty face database).
+# =========================================================
+
+from functools import wraps
+
+
+def _session_has_full_control() -> bool:
+    payload = _session_access_payload()
+    return bool(payload and payload.get("access_level") == "full_control")
+
+
+def _face_database_is_empty() -> bool:
+    try:
+        return face_identity is not None and len(face_identity.list_known_faces() or []) == 0
+    except Exception:
+        return False
+
+
+def require_identity_admin(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if _session_has_full_control() or _face_database_is_empty():
+            return view(*args, **kwargs)
+        return jsonify({
+            "success": False,
+            "status": "forbidden",
+            "error": "Full control login is required to manage identities.",
+            "message": "Full control login is required to manage identities.",
+            "users": [],
+        }), 403
+    return wrapper
 
 
 # =========================================================
@@ -1859,8 +1913,17 @@ def _access_reply() -> str:
     return identity_system.access_reply()
 
 
+_PRIVATE_FACE_STATUS_KEYS = ("registered_users", "sample_counts", "database_path", "last_result")
+
+
 def _face_status_payload() -> dict:
-    return identity_system.face_status_payload()
+    payload = identity_system.face_status_payload()
+    try:
+        if isinstance(payload, dict) and _session_access_payload() is None:
+            payload = {k: v for k, v in payload.items() if k not in _PRIVATE_FACE_STATUS_KEYS}
+    except RuntimeError:
+        pass  # called outside a request (no session): keep full payload
+    return payload
 
 
 def _is_face_question(message: str) -> bool:
@@ -2763,6 +2826,7 @@ def _normalize_known_faces_list(raw_faces):
 
 
 @app.route("/identity/users", methods=["GET"])
+@require_identity_admin
 def identity_users():
     try:
         if face_identity is None:
@@ -2830,6 +2894,7 @@ def identity_users():
 
 
 @app.route("/identity/register", methods=["POST"])
+@require_identity_admin
 def identity_register():
     try:
         if face_identity is None:
@@ -2975,6 +3040,7 @@ def identity_register():
 
 
 @app.route("/identity/test", methods=["POST"])
+@require_identity_admin
 def identity_test():
     try:
         if face_identity is None:
@@ -3072,6 +3138,7 @@ def identity_test():
 
 
 @app.route("/identity/delete", methods=["POST"])
+@require_identity_admin
 def identity_delete():
     try:
         data = request.get_json(silent=True) or {}
@@ -3355,16 +3422,27 @@ def login_recognize():
         message = result.get("message", "Face recognition completed.")
 
         granted = bool(known)
+        liveness_blocked = False
+
+        # A single frame cannot prove the person is live (a photo would pass),
+        # so this endpoint can no longer start a new session on its own.
+        # It only refreshes a session that already belongs to the same person.
+        # New face logins go through /login_face_live (blink check).
+        if granted and FACE_LIVENESS_REQUIRED and session.get("current_user") != name:
+            granted = False
+            liveness_blocked = True
 
         if granted:
             _set_login_session(
                 name=name,
                 access_level=access_level,
-                method="face",
-                remember=False,
+                method=session.get("login_method") or "face",
+                remember=bool(session.get("remember", False)),
             )
 
             final_message = f"Access granted. Welcome {name}."
+        elif liveness_blocked:
+            final_message = "Face recognized. Please sign in on the login page and blink to confirm."
         elif face_count == 0:
             final_message = "No face was detected clearly. Please look directly at the camera and try again."
         else:
@@ -3419,6 +3497,101 @@ def login_recognize():
             "known": False,
             "message": f"Login recognition failed: {exc}",
         }), 500
+
+@app.route("/login_face_live", methods=["POST"])
+def login_face_live():
+    """
+    Face login with blink liveness.
+
+    The login page sends a burst of frames (multipart field "frames").
+    1. Liveness: the eyes must blink (open -> closed -> open) in the burst.
+    2. Recognition runs on the frame where the eyes are most open.
+    A session is created only when both pass.
+    """
+    def denied(status: str, message: str, extra: Optional[dict] = None, code: int = 200):
+        payload = {
+            "status": status,
+            "success": False,
+            "granted": False,
+            "known": False,
+            "name": "Unknown",
+            "message": message,
+            "timestamp": time.strftime("%H:%M:%S"),
+        }
+        if extra:
+            payload.update(extra)
+        return jsonify(payload), code
+
+    try:
+        if face_identity is None:
+            return denied("error", "Face identity system is not available.", code=503)
+
+        if liveness_checker is None or not liveness_checker.available:
+            return denied("error", "Liveness engine is not available (liveness.py / face_recognition).", code=503)
+
+        uploads = request.files.getlist("frames")[:LIVENESS_MAX_FRAMES]
+        frames = []
+        for file_storage in uploads:
+            frame = _decode_uploaded_image(file_storage)
+            if frame is not None:
+                frames.append(frame)
+
+        if len(frames) < 5:
+            return denied("no_frame", "Not enough camera frames received. Please try again.")
+
+        with recognition_lock:
+            live = liveness_checker.check(frames)
+
+        liveness_info = {k: v for k, v in live.items() if k != "message"}
+
+        if not live.get("live"):
+            return denied("liveness_failed", live.get("message", "Liveness check failed."),
+                          {"liveness": liveness_info})
+
+        best_frame = frames[live["best_frame_index"]]
+
+        with recognition_lock:
+            result = face_identity.recognize_from_frame(best_frame)
+
+        result = _safe_face_result(result)
+        result = _apply_identity_meta_to_face_result(result)
+
+        if not bool(result.get("known", False)):
+            return denied("denied", result.get("message") or "Face was not recognized. Access remains blocked.",
+                          {"liveness": liveness_info, "face_count": int(result.get("face_count", 0) or 0)})
+
+        name = result.get("name", "Unknown") or "Unknown"
+        access_level = result.get("access_level", "limited") or "limited"
+
+        _set_login_session(name=name, access_level=access_level, method="face_live", remember=False)
+
+        try:
+            _update_identity_from_result(result)
+        except Exception as sync_exc:
+            print(f"[login_face_live identity sync warning] {sync_exc}")
+
+        return jsonify({
+            "status": "success",
+            "success": True,
+            "granted": True,
+            "known": True,
+            "name": name,
+            "current_user": name,
+            "access_level": access_level,
+            "login_method": "face_live",
+            "privacy_mode": False,
+            "full_control": access_level == "full_control",
+            "confidence": float(result.get("confidence", 0.0) or 0.0),
+            "liveness": liveness_info,
+            "message": f"Liveness confirmed. Welcome {name}.",
+            "timestamp": time.strftime("%H:%M:%S"),
+        })
+
+    except Exception as exc:
+        print(f"[/login_face_live error] {exc}")
+        traceback.print_exc()
+        return denied("error", f"Face login failed: {exc}", code=500)
+
 
 # =========================================================
 # Login Fallback Routes
