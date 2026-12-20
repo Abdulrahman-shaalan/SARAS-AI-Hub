@@ -2,7 +2,9 @@
 # Developed by Abdulrahman Shaalan
 
 import base64
+import hmac
 import os
+import secrets
 import threading
 import time
 import traceback
@@ -11,7 +13,14 @@ from typing import Optional, Tuple
 import cv2
 import numpy as np
 from flask import Flask, jsonify, render_template, request, send_from_directory, session
+from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except Exception:
+    pass
 
 from identity_system import SarasIdentitySystem
 
@@ -48,7 +57,9 @@ app = Flask(
     static_folder=STATIC_DIR,
     static_url_path="/static",
 )
-app.secret_key = "saras-ai-hub-local-secret-key"
+app.secret_key = os.getenv("SARAS_SECRET_KEY", "").strip() or secrets.token_hex(32)
+if not os.getenv("SARAS_SECRET_KEY", "").strip():
+    print("[SARAS] SARAS_SECRET_KEY is not set: using a random key (sessions reset on restart).")
 
 ANALYSIS_DIR = os.path.join(STATIC_DIR, "analysis")
 SNAPSHOT_DIR = os.path.join(STATIC_DIR, "snapshots")
@@ -286,25 +297,23 @@ SENSITIVE_COMMANDS = [
 # Login Session Helpers
 # =========================================================
 
-LOGIN_PIN = "2026"
+# Login PIN comes from the environment (.env). If it is not set, PIN login is disabled.
+LOGIN_PIN = os.getenv("SARAS_LOGIN_PIN", "").strip()
 
-LOGIN_USERS = {
-    "abdulrahman": {
-        "password": "saras123",
-        "name": "Abdulrahman",
-        "access_level": "full_control",
-    },
-    "admin": {
-        "password": "admin123",
-        "name": "Admin",
-        "access_level": "admin",
-    },
-    "guest": {
-        "password": "guest",
-        "name": "Guest",
-        "access_level": "guest",
-    },
-}
+
+def _hash_password(password: str) -> str:
+    return generate_password_hash(password)
+
+
+def _password_matches(saved: str, given: str) -> Tuple[bool, bool]:
+    """Return (matches, needs_upgrade). Supports old plain-text passwords
+    so existing users keep working; they are re-saved as hashes on next login."""
+    saved = str(saved or "")
+    if saved.startswith(("pbkdf2:", "scrypt:")):
+        return check_password_hash(saved, given), False
+    if not saved:
+        return False, False
+    return hmac.compare_digest(saved, given), True
 
 
 def _set_login_session(name: str, access_level: str, method: str = "unknown", remember: bool = False):
@@ -2928,7 +2937,7 @@ def identity_register():
         meta[name] = {
             "name": name,
             "user_id": user_id,
-            "password": password,
+            "password": _hash_password(password) if password else "",
             "access_level": access_level,
             "samples": registered_count,
             "failed_samples": failed_count,
@@ -3430,7 +3439,13 @@ def login_pin():
                 "message": "PIN is required.",
             }), 400
 
-        if pin != LOGIN_PIN:
+        if not LOGIN_PIN:
+            return jsonify({
+                "success": False,
+                "message": "PIN login is disabled. Set SARAS_LOGIN_PIN in .env.",
+            }), 403
+
+        if not hmac.compare_digest(pin, LOGIN_PIN):
             return jsonify({
                 "success": False,
                 "message": "Invalid PIN.",
@@ -3495,7 +3510,18 @@ def login_user_id():
             saved_user_id = str(user_data.get("user_id", "")).strip().lower()
             saved_password = str(user_data.get("password", "")).strip()
 
-            if saved_user_id == user_id and saved_password == password:
+            if saved_user_id != user_id:
+                continue
+
+            matches, needs_upgrade = _password_matches(saved_password, password)
+            if matches:
+                if needs_upgrade:
+                    user_data["password"] = _hash_password(password)
+                    meta[name] = user_data
+                    try:
+                        _save_identity_meta(meta)
+                    except Exception:
+                        traceback.print_exc()
                 matched_name = name
                 matched_user = user_data
                 break
